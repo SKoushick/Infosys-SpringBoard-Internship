@@ -698,3 +698,160 @@ class TalkProgressHeartbeatEvent(models.Model):
         self.full_clean()
         super().save(*args, **kwargs)
 
+
+class UserInteraction(models.Model):
+    """
+    Unified user interaction record for collaborative filtering and preference modeling.
+    Tracks explicit signals: like, dislike, save, watched, rating (1-5), and feedback.
+    """
+    INTERACTION_CHOICES = [
+        ("like", "Like"),
+        ("dislike", "Dislike"),
+        ("save", "Save/Bookmark"),
+        ("watched", "Mark Watched"),
+        ("rate", "Rating (1-5 Stars)"),
+        ("feedback", "Recommendation Feedback"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="user_interactions",
+        db_index=True,
+    )
+    session_key = models.CharField(max_length=64, blank=True, null=True, db_index=True)
+    talk_id = models.IntegerField(db_index=True)
+    interaction_type = models.CharField(max_length=20, choices=INTERACTION_CHOICES, db_index=True)
+    rating_value = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1.0), MaxValueValidator(5.0)],
+        help_text="Explicit numeric rating from 1.0 to 5.0 for 'rate' interaction type.",
+    )
+    recommendation_source = models.CharField(
+        max_length=50,
+        blank=True,
+        default="direct",
+        help_text="Algorithm or feature source: hybrid, collaborative, semantic, lexical, learning_path, direct.",
+    )
+    notes = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "User Interaction"
+        verbose_name_plural = "User Interactions"
+        indexes = [
+            models.Index(fields=["user", "talk_id"]),
+            models.Index(fields=["session_key", "talk_id"]),
+            models.Index(fields=["interaction_type", "talk_id"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "talk_id", "interaction_type"],
+                condition=models.Q(user__isnull=False),
+                name="unique_user_talk_interaction",
+            ),
+        ]
+
+    def __str__(self):
+        user_repr = self.user.username if self.user else (f"Guest ({self.session_key[:8]}...)" if self.session_key else "Anonymous")
+        val_str = f" ({self.rating_value}*)" if self.rating_value is not None else ""
+        return f"{self.interaction_type.upper()}{val_str} on Talk #{self.talk_id} by {user_repr}"
+
+    @property
+    def implicit_weight(self) -> float:
+        """
+        Normalized interaction weight for Collaborative Filtering interaction matrix.
+        """
+        weights = {
+            "like": 2.0,
+            "dislike": -2.0,
+            "save": 2.5,
+            "watched": 3.0,
+            "feedback": 1.5,
+        }
+        if self.interaction_type == "rate" and self.rating_value is not None:
+            return float(self.rating_value)
+        return weights.get(self.interaction_type, 1.0)
+
+
+class HumanEvaluation(models.Model):
+    """
+    Live human participant evaluation responses for recommendation quality.
+    Evaluates recommendation outputs against 4 core dimensions:
+    Relevance (0-3), Usefulness (1-5), Novelty (1-5), and Willingness to Watch (binary).
+    """
+    RELEVANCE_CHOICES = [
+        (0, "0 - Not Relevant"),
+        (1, "1 - Marginally Relevant"),
+        (2, "2 - Relevant"),
+        (3, "3 - Highly Relevant"),
+    ]
+
+    evaluator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="evaluations_submitted",
+        db_index=True,
+    )
+    evaluator_session = models.CharField(max_length=64, blank=True, db_index=True)
+    evaluator_name = models.CharField(max_length=100, blank=True, help_text="Participant name or identifier")
+    talk_id = models.IntegerField(db_index=True, help_text="Recommended talk ID being evaluated")
+    talk_title = models.CharField(max_length=255, blank=True)
+    query_talk_id = models.IntegerField(null=True, blank=True, db_index=True, help_text="Seed talk ID if content-based")
+    query_text = models.CharField(max_length=255, blank=True, help_text="Seed query string if text-based")
+    recommendation_method = models.CharField(
+        max_length=50,
+        db_index=True,
+        help_text="Recommendation algorithm evaluated: hybrid, collaborative, semantic, lexical, etc.",
+    )
+    rank_position = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(50)],
+        help_text="Rank of the item within the recommended list (1-based)",
+    )
+    relevance_rating = models.PositiveSmallIntegerField(
+        choices=RELEVANCE_CHOICES,
+        validators=[MinValueValidator(0), MaxValueValidator(3)],
+        help_text="Relevance scale 0 (irrelevant) to 3 (highly relevant)",
+    )
+    usefulness_rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text="Usefulness scale 1 to 5",
+    )
+    novelty_rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text="Novelty/Serendipity scale 1 (very familiar) to 5 (completely unexpected & fresh)",
+    )
+    would_watch = models.BooleanField(
+        default=True,
+        help_text="Binary willingness to watch or bookmark this recommendation",
+    )
+    feedback_notes = models.TextField(blank=True, help_text="Qualitative feedback from evaluator")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Human Evaluation"
+        verbose_name_plural = "Human Evaluations"
+        indexes = [
+            models.Index(fields=["recommendation_method", "rank_position"]),
+            models.Index(fields=["evaluator", "created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["evaluator", "evaluator_session", "talk_id", "query_talk_id", "query_text", "recommendation_method"],
+                name="unique_evaluator_recommendation_submission",
+            ),
+        ]
+
+    def __str__(self):
+        evaluator_str = self.evaluator.username if self.evaluator else (self.evaluator_name or self.evaluator_session[:8] or "Anonymous")
+        return f"Eval on Talk #{self.talk_id} [{self.recommendation_method} @{self.rank_position}] by {evaluator_str}: Rel={self.relevance_rating}, Use={self.usefulness_rating}"
+

@@ -36,6 +36,7 @@ class RecommendationExplanation:
     combined_score: float
     tfidf_score: Optional[float] = None
     semantic_score: Optional[float] = None
+    collaborative_score: Optional[float] = None
     shared_tags: List[str] = field(default_factory=list)
     speaker_match: bool = False
     rationale: str = ""
@@ -47,6 +48,7 @@ class RecommendationExplanation:
             "combined_score": round(float(self.combined_score), 4),
             "tfidf_score": round(float(self.tfidf_score), 4) if self.tfidf_score is not None else None,
             "semantic_score": round(float(self.semantic_score), 4) if self.semantic_score is not None else None,
+            "collaborative_score": round(float(self.collaborative_score), 4) if self.collaborative_score is not None else None,
             "shared_tags": self.shared_tags,
             "speaker_match": self.speaker_match,
             "rationale": self.rationale,
@@ -218,6 +220,32 @@ class BaseRecommender:
                 )
             )
         return results
+
+    def _popular_fallback(self, top_k: int, exclude_ids: Optional[Set[int]] = None) -> List[RecommendationResult]:
+        """Cold-start fallback returning top viewed talks."""
+        ex_ids = set(exclude_ids or set())
+        candidates = []
+        for idx, row in self.df.iterrows():
+            t_id = int(row["talk_id"])
+            if t_id in ex_ids:
+                continue
+            candidates.append((idx, int(row.get("views", 0))))
+
+        candidates.sort(key=lambda x: x[1], reverse=True)
+        top_candidates = candidates[:top_k]
+        ranked_indices = [idx for idx, _ in top_candidates]
+
+        score_map = {idx: 1.0 - (rank / len(top_candidates)) for rank, (idx, _) in enumerate(top_candidates)}
+        explanations = {
+            self.idx_to_id[idx]: RecommendationExplanation(
+                talk_id=self.idx_to_id[idx],
+                title=str(self.df.iloc[idx]["title"]),
+                combined_score=score_map[idx],
+                rationale="Cold-start fallback: Top trending TED talk by view count.",
+            )
+            for idx in ranked_indices
+        }
+        return self._build_result_list(ranked_indices, score_map, explanations)
 
 
 class ContentBasedRecommender(BaseRecommender):
@@ -532,7 +560,8 @@ class HybridRecommender(BaseRecommender):
     Hybrid Recommender fusing:
     1. Lexical TF-IDF similarity (exact term, keyword, and tag matches)
     2. Semantic Sentence-BERT embedding similarity (latent intent and conceptual overlap)
-    3. Editorial metadata weighting (shared tags, speaker affinity)
+    3. Collaborative filtering preference patterns (item-item CF & SVD matrix factorization)
+    4. Editorial metadata weighting (shared tags, speaker affinity)
     """
 
     def __init__(
@@ -540,16 +569,22 @@ class HybridRecommender(BaseRecommender):
         df: pd.DataFrame,
         pipeline: FeaturePipeline,
         config: Optional[RecommenderConfig] = None,
+        collaborative_rec: Optional[Any] = None,
     ):
         super().__init__(df, config)
         self.pipeline = pipeline
         self.tfidf_rec = ContentBasedRecommender(df, pipeline, config)
+        self.collaborative_rec = collaborative_rec
         self.has_semantic = pipeline.embedding_matrix is not None
         if self.has_semantic:
             self.semantic_rec = SemanticRecommender(df, pipeline, config)
         else:
             self.semantic_rec = None
             logger.warning("Semantic embeddings not available; running in TF-IDF fallback mode.")
+
+    def set_collaborative_recommender(self, collaborative_rec: Any) -> None:
+        """Attach or update the collaborative filtering engine."""
+        self.collaborative_rec = collaborative_rec
 
     def recommend_for_talk(
         self,
@@ -560,6 +595,7 @@ class HybridRecommender(BaseRecommender):
         apply_mmr: bool = True,
         tfidf_weight: Optional[float] = None,
         semantic_weight: Optional[float] = None,
+        collaborative_weight: Optional[float] = None,
     ) -> List[RecommendationResult]:
         """
         Polymorphic wrapper matching BaseRecommender interface for a single seed talk.
@@ -575,6 +611,7 @@ class HybridRecommender(BaseRecommender):
             apply_mmr=apply_mmr,
             tfidf_weight=tfidf_weight,
             semantic_weight=semantic_weight,
+            collaborative_weight=collaborative_weight,
         )
 
     def recommend(
@@ -584,11 +621,13 @@ class HybridRecommender(BaseRecommender):
         disliked_talk_ids: Optional[List[int]] = None,
         user_interests: Optional[List[str]] = None,
         query_text: Optional[str] = None,
+        user_id: Optional[str] = None,
         top_k: Optional[int] = None,
         filter_tags: Optional[List[str]] = None,
         apply_mmr: bool = True,
         tfidf_weight: Optional[float] = None,
         semantic_weight: Optional[float] = None,
+        collaborative_weight: Optional[float] = None,
     ) -> List[RecommendationResult]:
         """
         Produce personalized, diversified hybrid recommendations.
@@ -596,6 +635,7 @@ class HybridRecommender(BaseRecommender):
         Supports:
         - Single seed talk
         - Session profile from multiple liked talks
+        - Active user identifier for collaborative filtering
         - Negative feedback / exclusions (disliked talks)
         - Topical interests / tags filtering and boosting
         - Raw text search query
@@ -604,15 +644,11 @@ class HybridRecommender(BaseRecommender):
         k = top_k or self.config.top_k
         w_tfidf = tfidf_weight if tfidf_weight is not None else self.config.tfidf_weight
         w_semantic = semantic_weight if semantic_weight is not None else self.config.semantic_weight
-
-        # Normalize weights
-        total_w = w_tfidf + (w_semantic if self.has_semantic else 0.0)
-        if total_w > 0:
-            w_tfidf /= total_w
-            w_semantic /= total_w
-        else:
-            w_tfidf = 1.0
-            w_semantic = 0.0
+        w_cf = (
+            collaborative_weight
+            if collaborative_weight is not None
+            else getattr(self.config, "collaborative_weight", 0.20)
+        )
 
         # Construct aggregate user preference profile
         positive_ids: List[int] = []
@@ -625,12 +661,14 @@ class HybridRecommender(BaseRecommender):
         exclude_ids.update(positive_ids)  # Do not recommend seed / already liked talks
 
         # Cold-start handling: If no input given, fallback to highest viewed talks
-        if not positive_ids and not user_interests and not query_text:
+        if not positive_ids and not user_interests and not query_text and not user_id:
             return self._popular_fallback(top_k=k, exclude_ids=exclude_ids)
 
         n_items = len(self.df)
         tfidf_scores = np.zeros(n_items, dtype=np.float32)
         semantic_scores = np.zeros(n_items, dtype=np.float32)
+
+        valid_pos_indices: List[int] = []
 
         # 1. Compute similarity from positive talk profile
         if positive_ids:
@@ -662,7 +700,41 @@ class HybridRecommender(BaseRecommender):
                 q_emb = self.pipeline.transform_query_embedding(query_text.strip())
                 semantic_scores += 0.5 * np.dot(self.pipeline.embedding_matrix, q_emb)
 
-        # 3. Add topical interest boost
+        # 3. Collaborative Filtering signal
+        cf_scores: Optional[np.ndarray] = None
+        has_cf_signal = False
+        if self.collaborative_rec is not None and getattr(self.collaborative_rec, "is_fitted", False):
+            if user_id and not self.collaborative_rec.is_cold_user(user_id):
+                user_cf = self.collaborative_rec.get_user_prediction_vector(user_id)
+                if np.max(user_cf) > 0:
+                    cf_scores = user_cf
+                    has_cf_signal = True
+            elif positive_ids:
+                cf_accum = np.zeros(n_items, dtype=np.float32)
+                valid_cf_count = 0
+                for p_id in positive_ids:
+                    if not self.collaborative_rec.is_cold_item(p_id):
+                        cf_accum += self.collaborative_rec.get_talk_similarity_vector(p_id)
+                        valid_cf_count += 1
+                if valid_cf_count > 0:
+                    cf_scores = cf_accum / valid_cf_count
+                    has_cf_signal = float(np.max(cf_scores)) > 0
+
+        if not has_cf_signal:
+            w_cf = 0.0
+
+        # Normalize weights dynamically across available signals
+        total_w = w_tfidf + (w_semantic if self.has_semantic else 0.0) + w_cf
+        if total_w > 0:
+            w_tfidf /= total_w
+            w_semantic /= total_w
+            w_cf /= total_w
+        else:
+            w_tfidf = 1.0
+            w_semantic = 0.0
+            w_cf = 0.0
+
+        # 4. Add topical interest boost
         interest_boost = np.zeros(n_items, dtype=np.float32)
         interest_tags = set(t.lower().strip() for t in (user_interests or []))
         if interest_tags:
@@ -673,10 +745,12 @@ class HybridRecommender(BaseRecommender):
                     interest_boost[idx] = min(0.3, match_count * 0.1)
 
         # Combine scores
+        combined_scores = (w_tfidf * tfidf_scores)
         if self.has_semantic:
-            combined_scores = (w_tfidf * tfidf_scores) + (w_semantic * semantic_scores) + interest_boost
-        else:
-            combined_scores = tfidf_scores + interest_boost
+            combined_scores += (w_semantic * semantic_scores)
+        if w_cf > 0 and cf_scores is not None:
+            combined_scores += (w_cf * cf_scores)
+        combined_scores += interest_boost
 
         # Tag filters
         required_tags = set(t.lower().strip() for t in (filter_tags or []))
@@ -749,9 +823,14 @@ class HybridRecommender(BaseRecommender):
             if shared:
                 reasons.append(f"Matching topics: {', '.join(shared[:4])}")
             if self.has_semantic:
-                reasons.append(f"Hybrid Score: {score_map[idx]:.3f} (TF-IDF: {tfidf_scores[idx]:.2f}, Semantic: {semantic_scores[idx]:.2f})")
+                parts = [f"TF-IDF: {tfidf_scores[idx]:.2f}", f"Semantic: {semantic_scores[idx]:.2f}"]
+                if w_cf > 0 and cf_scores is not None:
+                    parts.append(f"Collaborative: {cf_scores[idx]:.2f}")
+                reasons.append(f"Hybrid Score: {score_map[idx]:.3f} ({', '.join(parts)})")
             else:
                 reasons.append(f"TF-IDF Score: {tfidf_scores[idx]:.3f}")
+
+            cf_val = float(cf_scores[idx]) if (cf_scores is not None and idx < len(cf_scores)) else None
 
             explanations[t_id] = RecommendationExplanation(
                 talk_id=t_id,
@@ -759,6 +838,7 @@ class HybridRecommender(BaseRecommender):
                 combined_score=score_map[idx],
                 tfidf_score=float(tfidf_scores[idx]),
                 semantic_score=float(semantic_scores[idx]) if self.has_semantic else None,
+                collaborative_score=cf_val,
                 shared_tags=shared,
                 rationale="; ".join(reasons),
             )

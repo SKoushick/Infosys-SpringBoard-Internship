@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Goal-Oriented Learning Pathways — TEDMind{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Header Hero -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 text-white" style="background: linear-gradient(135deg, #0d1b2a 0%, #1b263b 60%, #415a77 100%);">
+    <div class="row align-items-center">
+      <div class="col-lg-8">
+        <span class="badge bg-danger rounded-pill px-3 py-1 mb-2 text-uppercase fw-semibold" style="letter-spacing: 0.05em;">
+          Phase 2 • Pedagogical Learning Journeys
+        </span>
+        <h2 class="fw-bold mb-2">Intentional Learning Pathways</h2>
+        <p class="text-light opacity-90 mb-0" style="max-width: 650px;">
+          Transform passive content consumption into structured curricula. TEDMind estimates pedagogical complexity across lexical sophistication, speaking pace, and domain specialization to map talks into progressive <strong>Foundational &rarr; Intermediate &rarr; Specialized</strong> learning stages.
+        </p>
+      </div>
+      <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+        <button type="button" class="btn btn-ted btn-lg px-4 shadow rounded-pill" data-bs-toggle="modal" data-bs-target="#createGoalModal">
+          <i class="bi bi-plus-circle-fill me-2"></i>Create Learning Goal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Pathways Section -->
+  <div class="row mb-4">
+    <div class="col-12">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h4 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-mortarboard-fill text-danger me-2"></i>Your Active Learning Pathways
+        </h4>
+        <span class="badge bg-secondary rounded-pill px-3 py-2">
+          {{ goal_summaries|length }} Active Pathway{{ goal_summaries|length|pluralize }}
+        </span>
+      </div>
+    </div>
+
+    {% if goal_summaries %}
+      <div class="row g-4">
+        {% for item in goal_summaries %}
+        <div class="col-lg-6">
+          <div class="card border-0 shadow-sm rounded-4 h-100 hover-lift transition">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex align-items-start justify-content-between mb-2">
+                  <span class="badge bg-light text-dark border rounded-pill px-3 py-1 fw-semibold">
+                    <i class="bi bi-signpost-split text-danger me-1"></i>{{ item.path.get_stage_focus_display }}
+                  </span>
+                  {% if item.progress %}
+                    <span class="badge {% if item.progress.status == 'completed' %}bg-success{% else %}bg-primary{% endif %} rounded-pill px-3 py-1">
+                      {{ item.progress.overall_completion_percent }}% Complete
+                    </span>
+                  {% endif %}
+                </div>
+
+                <h5 class="fw-bold text-dark mb-1">
+                  <a href="{% url 'talks:path_detail' item.path.id %}" class="text-dark text-decoration-none hover-red">
+                    {{ item.goal.title }}
+                  </a>
+                </h5>
+                <p class="text-muted small mb-3">{{ item.path.description }}</p>
+
+                <!-- Topics pills -->
+                <div class="mb-3 d-flex flex-wrap gap-1">
+                  {% for topic in item.goal.target_topics %}
+                    <span class="badge bg-light text-secondary border rounded-pill px-2 py-1 small">
+                      #{{ topic }}
+                    </span>
+                  {% endfor %}
+                </div>
+
+                <!-- Progress Bar -->
+                {% if item.progress %}
+                <div class="mb-3">
+                  <div class="d-flex justify-content-between small text-muted mb-1">
+                    <span>Progress ({{ item.progress.completed_count }}/{{ item.progress.total_items }} talks)</span>
+                    <span class="fw-semibold">{{ item.progress.overall_completion_percent }}%</span>
+                  </div>
+                  <div class="progress rounded-pill" style="height: 8px;">
+                    <div class="progress-bar bg-danger" role="progressbar" style="width: {{ item.progress.overall_completion_percent }}%;" aria-valuenow="{{ item.progress.overall_completion_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+                </div>
+                <div class="bg-light rounded-3 p-2 small text-muted mb-3">
+                  <i class="bi bi-info-circle text-primary me-1"></i>{{ item.progress.pacing_feedback }}
+                </div>
+                {% endif %}
+              </div>
+
+              <div class="d-flex align-items-center justify-content-between pt-2 border-top">
+                <span class="small text-muted">
+                  <i class="bi bi-clock me-1"></i>{{ item.path.items.count }} talks curated
+                </span>
+                <a href="{% url 'talks:path_detail' item.path.id %}" class="btn btn-outline-dark btn-sm rounded-pill px-3">
+                  View Roadmap <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="col-12">
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-light">
+          <div class="mb-3">
+            <i class="bi bi-compass text-danger display-3 opacity-50"></i>
+          </div>
+          <h4 class="fw-bold mb-2">No active learning pathways yet</h4>
+          <p class="text-muted mx-auto mb-4" style="max-width: 500px;">
+            Set an intentional learning goal (e.g., <em>Artificial Intelligence, Neuroscience, Behavioral Economics</em>). TEDMind will automatically synthesize a custom, multi-stage curriculum tailored to your background.
+          </p>
+          <div>
+            <button type="button" class="btn btn-ted btn-lg px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#createGoalModal">
+              <i class="bi bi-plus-circle me-2"></i>Create Your First Pathway
+            </button>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Modal: Create Learning Goal -->
+<div class="modal fade" id="createGoalModal" tabindex="-1" aria-labelledby="createGoalModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      <form method="POST" action="{% url 'talks:learning_dashboard' %}">
+        {% csrf_token %}
+        <div class="modal-header border-0 pb-0 pt-4 px-4">
+          <div>
+            <span class="badge bg-danger rounded-pill px-3 py-1 mb-1">Curriculum Synthesis</span>
+            <h5 class="modal-title fw-bold" id="createGoalModalLabel">Define New Learning Goal</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label fw-semibold small text-dark">Goal Title</label>
+            <input type="text" name="title" class="form-control rounded-3" placeholder="e.g., Deep Learning and Machine Cognition" required>
+            <div class="form-text small">Give your learning journey a motivating title.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small text-dark">Target Topics (Comma-separated)</label>
+            <input type="text" name="target_topics" class="form-control rounded-3" placeholder="e.g., artificial intelligence, neuroscience, algorithms" required>
+            <div class="form-text small">Topics will be matched with hybrid embeddings and thematic tags.</div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label fw-semibold small text-dark">Progression Stage</label>
+              <select name="target_stage" class="form-select rounded-3">
+                <option value="all" selected>All Stages (Foundational &rarr; Specialized)</option>
+                <option value="foundational">Foundational Focus (Introductory)</option>
+                <option value="intermediate">Intermediate Focus</option>
+                <option value="specialized">Specialized Masterclass (Advanced)</option>
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label fw-semibold small text-dark">Curriculum Size</label>
+              <select name="talk_count" class="form-select rounded-3">
+                <option value="3">3 Talks (Compact Sprint)</option>
+                <option value="6" selected>6 Talks (Standard Journey)</option>
+                <option value="9">9 Talks (Deep Exploration)</option>
+                <option value="12">12 Talks (Comprehensive Track)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold small text-dark">Target Completion Date (Optional)</label>
+            <input type="date" name="target_completion_date" class="form-control rounded-3">
+          </div>
+
+          <div class="mb-0">
+            <label class="form-label fw-semibold small text-dark">Personal Notes / Objective (Optional)</label>
+            <textarea name="description" class="form-control rounded-3" rows="2" placeholder="What specific capability or insight are you aiming to gain?"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0 pb-4 px-4">
+          <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-ted rounded-pill px-4 shadow-sm">
+            <i class="bi bi-magic me-1"></i>Synthesize Pathway
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

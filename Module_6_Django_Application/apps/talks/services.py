@@ -10,13 +10,19 @@ import time
 import random
 import uuid
 import logging
-from typing import Optional, Dict, Any, Union
+from typing import Optional, Dict, Any, Union, Sequence, List
 
 from django.db import transaction, models, IntegrityError, OperationalError
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 
-from .models import LearningGoal, GoalPath, TalkProgress, TalkProgressHeartbeatEvent
+from .models import (
+    LearningGoal,
+    GoalPath,
+    GoalPathItem,
+    TalkProgress,
+    TalkProgressHeartbeatEvent,
+)
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -486,3 +492,224 @@ def record_talk_heartbeat(
                 time.sleep(sleep_time)
                 continue
             raise
+
+
+# ==============================================================================
+# Phase 2 — Goal & Pathway Generation Services
+# ==============================================================================
+
+def create_goal_with_path(
+    user: Any,
+    title: str,
+    target_topics: Sequence[str],
+    target_stage: str = "all",
+    target_completion_date: Optional[Any] = None,
+    talk_count: int = 6,
+    path_title: Optional[str] = None,
+    description: str = "",
+) -> Dict[str, Any]:
+    """
+    Transactional service that creates a LearningGoal, synthesizes a multi-stage
+    pedagogical pathway via PedagogicalPathGenerator, and persists GoalPath and GoalPathItem records.
+
+    Ensures atomic consistency: if path or item creation fails, goal creation is rolled back.
+    """
+    user_id = _resolve_user_id(user)
+
+    if not title or not title.strip():
+        raise LearningServiceError("Goal title cannot be empty.")
+    if not target_topics or len(target_topics) == 0:
+        raise LearningServiceError("At least one target topic is required.")
+
+    # 1. Synthesize pathway using core PedagogicalPathGenerator
+    from ted_recommender.learning import PedagogicalPathGenerator
+
+    recommender = None
+    try:
+        from apps.recommendations.services import get_recommender_service
+        rec_service = get_recommender_service()
+        if rec_service and rec_service.is_initialized:
+            recommender = rec_service.hybrid_rec
+    except Exception as exc:
+        logger.debug("Could not attach RecommenderService: %s", exc)
+
+    generator = PedagogicalPathGenerator(recommender=recommender)
+    try:
+        proposal = generator.generate_path(
+            goal_title=title.strip(),
+            target_topics=target_topics,
+            target_stage=target_stage,
+            talk_count=talk_count,
+        )
+    except Exception as exc:
+        logger.error("Path generation failed: %s", exc, exc_info=True)
+        raise LearningServiceError(f"Failed to generate learning path: {exc}")
+
+    # 2. Persist records in atomic transaction
+    with transaction.atomic():
+        goal = LearningGoal.objects.create(
+            user_id=user_id,
+            title=title.strip(),
+            description=description.strip(),
+            target_topics=list(target_topics),
+            target_stage=target_stage,
+            status="active",
+            is_active=True,
+            target_completion_date=target_completion_date,
+        )
+
+        stage_focus = "mixed" if target_stage == "all" else target_stage
+        p_title = (path_title.strip() if path_title and path_title.strip() else f"Roadmap: {title.strip()}")
+        goal_path = GoalPath.objects.create(
+            goal=goal,
+            title=p_title,
+            description=f"Curated {len(proposal.items)}-talk progressive pathway for {title.strip()}.",
+            stage_focus=stage_focus,
+            is_adaptive=True,
+            status="active",
+        )
+
+        persisted_items = []
+        for p_item in proposal.items:
+            item = GoalPathItem.objects.create(
+                goal_path=goal_path,
+                talk_id=p_item.talk_id,
+                sequence_order=p_item.sequence_order,
+                assigned_stage=p_item.assigned_stage,
+                estimated_complexity=p_item.estimated_complexity,
+                evidence_quality=p_item.evidence_quality,
+                rationale=p_item.rationale,
+            )
+            persisted_items.append(item)
+
+        logger.info(
+            "Created LearningGoal %d with GoalPath %d (%d items) for user %d.",
+            goal.id,
+            goal_path.id,
+            len(persisted_items),
+            user_id,
+        )
+
+        return {
+            "goal": goal,
+            "path": goal_path,
+            "items": persisted_items,
+            "proposal": proposal,
+        }
+
+
+def get_adaptive_path_progress(user: Any, goal_path_id: int) -> Dict[str, Any]:
+    """
+    Evaluates real-time learning progress for a specific GoalPath and user,
+    providing dynamic 'next best talk' recommendations based on completed items and dwell times.
+    """
+    user_id = _resolve_user_id(user)
+    try:
+        path = GoalPath.objects.select_related("goal").get(id=goal_path_id)
+    except GoalPath.DoesNotExist:
+        raise GoalPathNotFoundError(f"GoalPath #{goal_path_id} not found.")
+
+    if path.goal.user_id != user_id:
+        raise GoalAccessDeniedError("You do not have permission to view progress for this path.")
+
+    items = list(path.items.all().order_by("sequence_order"))
+    if not items:
+        return {
+            "path_id": path.id,
+            "goal_id": path.goal_id,
+            "status": "empty",
+            "next_recommended_talk_id": None,
+            "completed_count": 0,
+            "total_items": 0,
+            "overall_completion_percent": 0.0,
+            "pacing_feedback": "This pathway has no talks assigned.",
+            "items_progress": [],
+        }
+
+    # Query path-specific progress
+    path_progress_qs = TalkProgress.objects.filter(
+        user_id=user_id,
+        goal_path_id=goal_path_id,
+    )
+    progress_map = {
+        p.talk_id: {
+            "status": p.status,
+            "dwell_time_seconds": p.dwell_time_seconds,
+            "completion_percent": p.completion_percent,
+        }
+        for p in path_progress_qs
+    }
+
+    # Also query general progress as fallback
+    talk_ids = [item.talk_id for item in items]
+    general_progress_qs = TalkProgress.objects.filter(
+        user_id=user_id,
+        goal_path_id__isnull=True,
+        talk_id__in=talk_ids,
+    )
+    for gp in general_progress_qs:
+        if gp.talk_id not in progress_map or progress_map[gp.talk_id]["status"] == "not_started":
+            progress_map[gp.talk_id] = {
+                "status": gp.status,
+                "dwell_time_seconds": gp.dwell_time_seconds,
+                "completion_percent": gp.completion_percent,
+            }
+
+    # Run adaptive re-ranking engine
+    from ted_recommender.learning import PedagogicalPathGenerator, PathItemProposal
+
+    generator = PedagogicalPathGenerator()
+    proposal_items = [
+        PathItemProposal(
+            talk_id=item.talk_id,
+            title=f"Talk #{item.talk_id}",
+            speaker="TED Speaker",
+            sequence_order=item.sequence_order,
+            assigned_stage=item.assigned_stage,
+            estimated_complexity=item.estimated_complexity if item.estimated_complexity is not None else 0.5,
+            evidence_quality=item.evidence_quality,
+            relevance_score=1.0,
+            rationale=item.rationale,
+        )
+        for item in items
+    ]
+
+    adaptive = generator.adaptive_re_rank(proposal_items, progress_map)
+
+    # Detailed item-by-item breakdown
+    items_progress = []
+    for item in items:
+        p_data = progress_map.get(item.talk_id, {
+            "status": "not_started",
+            "dwell_time_seconds": 0,
+            "completion_percent": 0.0,
+        })
+        items_progress.append({
+            "item_id": item.id,
+            "talk_id": item.talk_id,
+            "sequence_order": item.sequence_order,
+            "assigned_stage": item.assigned_stage,
+            "estimated_complexity": item.estimated_complexity,
+            "evidence_quality": item.evidence_quality,
+            "rationale": item.rationale,
+            "status": p_data["status"],
+            "dwell_time_seconds": p_data["dwell_time_seconds"],
+            "completion_percent": p_data["completion_percent"],
+        })
+
+    return {
+        "path_id": path.id,
+        "path_title": path.title,
+        "goal_id": path.goal_id,
+        "goal_title": path.goal.title,
+        "status": adaptive["status"],
+        "next_recommended_talk_id": adaptive["next_recommended_talk_id"],
+        "current_stage": adaptive["current_stage"],
+        "completed_count": adaptive["completed_count"],
+        "in_progress_count": adaptive["in_progress_count"],
+        "total_items": adaptive["total_items"],
+        "total_dwell_seconds": adaptive["total_dwell_seconds"],
+        "overall_completion_percent": adaptive["overall_completion_percent"],
+        "pacing_feedback": adaptive["pacing_feedback"],
+        "items_progress": items_progress,
+    }

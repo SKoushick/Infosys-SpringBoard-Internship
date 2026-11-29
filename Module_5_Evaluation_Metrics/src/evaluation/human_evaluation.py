@@ -352,3 +352,139 @@ class HumanRelevanceHarness:
             "per_model_evaluation": per_model_results,
             "scale": RELEVANCE_SCALE_DESCRIPTION,
         }
+
+
+def analyze_interactive_human_evaluations(
+    evaluations: Sequence[Any],
+    k: int = 10,
+    threshold: float = BINARY_RELEVANCE_THRESHOLD,
+    min_evaluations_for_completion: int = 10,
+) -> Dict[str, Any]:
+    """
+    Analyzes live human participant evaluation responses collected via the Django web application.
+
+    Evaluates across four core pedagogical and recommendation dimensions:
+    1. Graded Relevance (0-3 scale: Not Relevant to Highly Relevant)
+    2. Usefulness (1-5 scale)
+    3. Novelty / Serendipity (1-5 scale)
+    4. Willingness to Watch / Save (binary proportion)
+
+    Provides breakdowns by recommendation method and rank position, and reports
+    honest status when evaluation responses are still being gathered.
+    """
+    records = []
+    for item in evaluations:
+        if isinstance(item, dict):
+            records.append(item)
+        elif hasattr(item, "relevance_rating"):
+            # Django HumanEvaluation instance
+            evaluator_id = getattr(item, "evaluator_id", None)
+            if evaluator_id is None and hasattr(item, "evaluator_session"):
+                evaluator_id = item.evaluator_session
+            records.append({
+                "evaluator": str(evaluator_id or "anonymous"),
+                "talk_id": int(item.talk_id),
+                "query_talk_id": getattr(item, "query_talk_id", None),
+                "query_text": getattr(item, "query_text", ""),
+                "recommendation_method": str(item.recommendation_method).lower(),
+                "rank_position": int(getattr(item, "rank_position", 1)),
+                "relevance_rating": int(item.relevance_rating),
+                "usefulness_rating": int(item.usefulness_rating),
+                "novelty_rating": int(item.novelty_rating),
+                "would_watch": bool(item.would_watch),
+                "feedback_notes": str(getattr(item, "feedback_notes", "")),
+                "created_at": str(getattr(item, "created_at", "")),
+            })
+
+    total_submissions = len(records)
+    if total_submissions == 0:
+        return {
+            "status": "PENDING_PARTICIPANT_DATA",
+            "message": "No live participant evaluation submissions recorded yet. The evaluation interface is ready to accept participant feedback.",
+            "total_submissions": 0,
+            "min_required": min_evaluations_for_completion,
+            "scale": RELEVANCE_SCALE_DESCRIPTION,
+            "binary_relevance_threshold": threshold,
+        }
+
+    df = pd.DataFrame(records)
+
+    # Ensure optional columns exist
+    for col in ("query_talk_id", "query_text"):
+        if col not in df.columns:
+            df[col] = None
+    if "rank_position" not in df.columns:
+        df["rank_position"] = 1
+
+    unique_evaluators = df["evaluator"].nunique() if "evaluator" in df.columns else 1
+
+    # Overall metrics
+    rel_mean = round(float(df["relevance_rating"].mean()), 3)
+    use_mean = round(float(df["usefulness_rating"].mean()), 3)
+    nov_mean = round(float(df["novelty_rating"].mean()), 3)
+    watch_pct = round(float(df["would_watch"].mean() * 100.0), 1)
+
+    rel_dist = {str(k_): int(v) for k_, v in df["relevance_rating"].value_counts().to_dict().items()}
+
+    # Breakdown by recommendation method
+    method_metrics = {}
+    for method_name, m_group in df.groupby("recommendation_method"):
+        m_rel = m_group["relevance_rating"]
+        m_use = m_group["usefulness_rating"]
+        m_nov = m_group["novelty_rating"]
+        m_watch = m_group["would_watch"]
+
+        # Graded DCG / NDCG / AP grouped by query if query exists
+        ndcg_scores = []
+        ap_scores = []
+        for _, q_subgroup in m_group.groupby(["query_talk_id", "query_text"]):
+            q_sorted = q_subgroup.sort_values(by="rank_position")
+            grades = q_sorted["relevance_rating"].tolist()
+            ndcg_scores.append(compute_graded_ndcg(grades, k=k))
+            ap_scores.append(compute_graded_ap(grades, k=k, threshold=threshold))
+
+        method_metrics[str(method_name)] = {
+            "submissions_count": len(m_group),
+            "mean_relevance": round(float(m_rel.mean()), 3),
+            "mean_usefulness": round(float(m_use.mean()), 3),
+            "mean_novelty": round(float(m_nov.mean()), 3),
+            "would_watch_pct": round(float(m_watch.mean() * 100.0), 1),
+            f"graded_ndcg_at_{k}": round(float(np.mean(ndcg_scores)), 4) if ndcg_scores else None,
+            f"graded_map_at_{k}": round(float(np.mean(ap_scores)), 4) if ap_scores else None,
+            "relevance_distribution": {str(k_): int(v) for k_, v in m_rel.value_counts().to_dict().items()},
+        }
+
+    # Breakdown by rank position (to analyze position bias and ranking quality)
+    rank_metrics = {}
+    for rank_pos, r_group in df.groupby("rank_position"):
+        if int(rank_pos) <= 10:
+            rank_metrics[int(rank_pos)] = {
+                "count": len(r_group),
+                "mean_relevance": round(float(r_group["relevance_rating"].mean()), 3),
+                "mean_usefulness": round(float(r_group["usefulness_rating"].mean()), 3),
+                "mean_novelty": round(float(r_group["novelty_rating"].mean()), 3),
+                "would_watch_pct": round(float(r_group["would_watch"].mean() * 100.0), 1),
+            }
+
+    status = (
+        "COMPLETED_PARTICIPANT_EVALUATION"
+        if total_submissions >= min_evaluations_for_completion
+        else "PRELIMINARY_PARTICIPANT_DATA"
+    )
+
+    return {
+        "status": status,
+        "total_submissions": total_submissions,
+        "unique_evaluators": unique_evaluators,
+        "overall_metrics": {
+            "mean_relevance": rel_mean,
+            "mean_usefulness": use_mean,
+            "mean_novelty": nov_mean,
+            "would_watch_pct": watch_pct,
+            "relevance_distribution": rel_dist,
+        },
+        "per_method_metrics": method_metrics,
+        "per_rank_metrics": rank_metrics,
+        "scale": RELEVANCE_SCALE_DESCRIPTION,
+        "binary_relevance_threshold": threshold,
+    }

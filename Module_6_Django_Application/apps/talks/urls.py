@@ -16,5 +16,9 @@ urlpatterns = [
     path("collections/<int:collection_id>/", views.collection_detail_view, name="collection_detail"),
     path("api/collections/add/", views.add_to_collection_ajax, name="add_to_collection_ajax"),
     path("api/feedback/", views.record_feedback_ajax, name="record_feedback_ajax"),
+    path("api/interactions/record/", views.record_interaction_ajax, name="record_interaction_ajax"),
     path("about/", views.about_view, name="about"),
+    # Phase 2 — Goal-Oriented Learning Platform
+    path("learning/", views.learning_dashboard_view, name="learning_dashboard"),
+    path("learning/paths/<int:path_id>/", views.path_detail_view, name="path_detail"),
 ]

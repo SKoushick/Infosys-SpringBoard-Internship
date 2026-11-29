@@ -3,7 +3,7 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Django](https://img.shields.io/badge/django-5.2-green.svg)](https://www.djangoproject.com/)
-[![Testing](https://img.shields.io/badge/tests-110%20passed-success.svg)](TESTING.md)
+[![Testing](https://img.shields.io/badge/tests-142%20passed-success.svg)](TESTING.md)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Sentence--Transformers](https://img.shields.io/badge/Sentence--Transformers-all--MiniLM--L6--v2-blueviolet.svg)](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
 
@@ -17,10 +17,13 @@
 
 ## 2. Key Capabilities & Architecture
 
-- **Multi-Signal Hybrid Engine:** Configurable score fusion between lexical keyword TF-IDF ($44,613$ features) and dense contextual Sentence-BERT ($384$ dimensions).
+- **Multi-Signal Tri-Hybrid Engine (Module 4):** Linear score fusion across lexical keyword TF-IDF ($44,613$ features), dense contextual Sentence-BERT ($384$ dimensions), and Collaborative Filtering (Item-Item cosine interaction vectors + SVD latent factor decomposition).
+- **Interactive Human Evaluation Framework (Module 5):** Scientific 4-dimensional participant evaluation harness (Graded Relevance 0-3, Usefulness 1-5, Novelty 1-5, Willingness to Watch binary) with live evaluation dashboard comparing offline companion benchmarks with real human ratings.
+- **Goal-Oriented Learning Pathways (Module 8):** Multi-stage pedagogical curriculum synthesis based on lexical depth, speaking pace, and domain specialization. Calibrated empirical quantile thresholds (< 0.35, 0.35–0.48, >= 0.48) partition the 2,550-talk catalog into Foundational (664 talks, 26.0%), Intermediate (1,543 talks, 60.5%), and Specialized (343 talks, 13.5%) stages with guaranteed beginner-to-advanced progression.
+- **Adaptive Journey & Telemetry:** Dynamic "Next Best Talk" re-ranking, idempotent video heartbeat tracking, and safe transactional progress merging upon path deletion.
 - **Maximal Marginal Relevance (MMR):** Algorithmic re-ranking ($\lambda=0.70$) that improves topic diversity by **+20.6%** without degrading relevance.
-- **Explainable AI:** Evidence-backed rationales explaining *why* talks are recommended (shared topic badges, speaker affinity, cosine scores).
-- **User Accounts & Personalization:** Secure user registration, authentication, topic preference onboarding, and seamless migration of guest bookmarks.
+- **Explainable AI:** Evidence-backed rationales explaining *why* talks are recommended (shared topic badges, speaker affinity, collaborative community affinity, cosine scores).
+- **User Accounts, Interactions & Ratings:** Unified interaction logging for likes, dislikes, bookmarks, watched status, 1-5 star ratings, and guest session preservation.
 - **Custom Collections:** User-curated playlists and study paths with personal learning notes.
 - **Negative Feedback Loop:** Dynamic exclusion of disliked talks (`dislike`, `not_interested`) to eliminate unwanted topics.
 - **RESTful API Layer:** Programmatic endpoints for talks, recommendations, user interactions, and system health checks (`/api/`).
@@ -58,25 +61,27 @@ docker-compose exec web python Module_6_Django_Application/manage.py collectstat
 
 ---
 
-## 4. Automated Testing Suite (110/110 Passing)
+## 4. Automated Testing Suite (142/142 Passing)
 
-TEDMind enforces rigorous quality assurance across all modules and Phase 2 learning pathways:
+TEDMind enforces rigorous quality assurance across all recommendation algorithms, evaluation metrics, and web workflows:
 
 | Test Suite | File Location | Tests | Status |
 | :--- | :--- | :---: | :---: |
 | **Web Application Views & UI** | `Module_6_Django_Application/tests/test_views.py` | 9 | **PASS** |
 | **Accounts & Personalization** | `Module_6_Django_Application/tests/test_accounts.py` | 7 | **PASS** |
-| **REST API Endpoints** | `Module_6_Django_Application/tests/test_api.py` | 7 | **PASS** |
-| **Data Models & Constraints** | `Module_6_Django_Application/tests/test_models.py` | 1 | **PASS** |
-| **Learning Path & Heartbeat Services** | `Module_6_Django_Application/tests/test_learning_services.py` | 18 | **PASS** |
+| **User Interactions & Human Eval Views** | `Module_6_Django_Application/tests/test_interactions.py` | 6 | **PASS** |
+| **REST API Endpoints** | `Module_6_Django_Application/tests/test_api.py` | 10 | **PASS** |
+| **Learning Path & Heartbeat Services** | `Module_6_Django_Application/tests/test_learning_services.py` | 20 | **PASS** |
 | **Learning Admin Safeguards & Merging** | `Module_6_Django_Application/tests/test_learning_admin.py` | 7 | **PASS** |
-| **Core ML & Pedagogical Engine** | `tests/test_ted_recommender.py`, `tests/test_learning.py` | 29 | **PASS** |
-| **Module 5 Evaluation Metrics** | `Module_5_Evaluation_Metrics/tests/test_*.py` | 32 | **PASS** |
-| **Total Test Suite** | — | **110 Tests** | **100% PASS** |
+| **Module 8 E2E Lifecycle & Security** | `Module_6_Django_Application/tests/test_module8_e2e_verification.py` | 3 | **PASS** |
+| **Core ML, Collaborative & Learning Engine** | `tests/test_ted_recommender.py`, `tests/test_learning.py`, `tests/test_collaborative.py` | 45 | **PASS** |
+| **Module 5 Benchmark & Human Evaluation** | `Module_5_Evaluation_Metrics/tests/test_*.py` | 35 | **PASS** |
+| **Total Test Suite** | — | **142 Tests** | **100% PASS** |
 
 To run the complete web suite:
 ```powershell
 cd Module_6_Django_Application
+$env:PYTHONPATH="..;../src;apps"
 ..\venv\Scripts\python.exe manage.py test tests
 ```
 

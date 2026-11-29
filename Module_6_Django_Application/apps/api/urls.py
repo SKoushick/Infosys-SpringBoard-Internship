@@ -17,4 +17,10 @@ urlpatterns = [
     path("users/me/", views.api_user_me, name="user_me"),
     path("users/me/saved/", views.api_user_saved, name="user_saved"),
     path("users/me/saved/<int:talk_id>/", views.api_user_saved, name="user_saved_delete"),
+    # Phase 2 — Goal-Oriented Learning Platform Endpoints
+    path("learning/goals/", views.api_learning_goals, name="learning_goals"),
+    path("learning/goals/<int:goal_id>/", views.api_goal_detail, name="goal_detail"),
+    path("learning/paths/<int:path_id>/", views.api_goal_path_detail, name="goal_path_detail"),
+    path("learning/paths/<int:path_id>/next/", views.api_path_adaptive_next, name="path_adaptive_next"),
+    path("learning/heartbeat/", views.api_learning_heartbeat, name="learning_heartbeat"),
 ]

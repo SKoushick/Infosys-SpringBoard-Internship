@@ -111,6 +111,41 @@
       </div>
     </div>
 
+    <!-- User Interaction & Rating Action Bar -->
+    <div class="px-4 px-md-5 py-3 bg-white border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" id="btnWatchedTalk" class="btn btn-sm btn-outline-dark" onclick="recordTalkInteraction({{ talk.talk_id }}, 'watched', null, this)">
+          <i class="bi bi-check2-circle text-success me-1"></i> Mark Watched
+        </button>
+        <button type="button" id="btnLikeTalk" class="btn btn-sm btn-outline-secondary" onclick="recordTalkInteraction({{ talk.talk_id }}, 'like', null, this)">
+          <i class="bi bi-hand-thumbs-up text-primary me-1"></i> Like
+        </button>
+        <button type="button" id="btnDislikeTalk" class="btn btn-sm btn-outline-secondary" onclick="recordTalkInteraction({{ talk.talk_id }}, 'dislike', null, this)">
+          <i class="bi bi-hand-thumbs-down text-danger me-1"></i> Dislike
+        </button>
+      </div>
+
+      <!-- Star Rating Widget -->
+      <div class="d-flex align-items-center gap-2">
+        <span class="text-muted small fw-semibold">Your Rating:</span>
+        <div class="star-rating d-inline-flex gap-1" id="starRatingGroup">
+          <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-secondary star-btn" onclick="recordTalkRating({{ talk.talk_id }}, 1, this)" title="1 Star"><i class="bi bi-star fs-5 text-warning"></i></button>
+          <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-secondary star-btn" onclick="recordTalkRating({{ talk.talk_id }}, 2, this)" title="2 Stars"><i class="bi bi-star fs-5 text-warning"></i></button>
+          <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-secondary star-btn" onclick="recordTalkRating({{ talk.talk_id }}, 3, this)" title="3 Stars"><i class="bi bi-star fs-5 text-warning"></i></button>
+          <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-secondary star-btn" onclick="recordTalkRating({{ talk.talk_id }}, 4, this)" title="4 Stars"><i class="bi bi-star fs-5 text-warning"></i></button>
+          <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-secondary star-btn" onclick="recordTalkRating({{ talk.talk_id }}, 5, this)" title="5 Stars"><i class="bi bi-star fs-5 text-warning"></i></button>
+        </div>
+        <span id="starRatingLabel" class="text-muted small ms-1"></span>
+      </div>
+
+      <!-- Evaluation Link -->
+      <div>
+        <a href="{% url 'recommendations:evaluate' %}?talk_id={{ talk.talk_id }}" class="btn btn-sm btn-outline-success">
+          <i class="bi bi-clipboard-check me-1"></i> Evaluate Quality
+        </a>
+      </div>
+    </div>
+
     <!-- Talk Body & Abstract -->
     <div class="p-4 p-md-5">
       <h5 class="fw-bold mb-3">About this Presentation</h5>
@@ -269,6 +304,60 @@ function addToCollection(collectionId, talkId, element) {
     }
   })
   .catch(e => console.error(e));
+}
+
+function recordTalkInteraction(talkId, interactionType, ratingValue, btnElement) {
+  fetch('/api/interactions/record/', {
+    method: 'POST',
+    body: JSON.stringify({
+      talk_id: talkId,
+      interaction_type: interactionType,
+      rating_value: ratingValue,
+      recommendation_source: 'direct'
+    }),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': getCookie('csrftoken'),
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.status === 'ok' && btnElement) {
+      if (interactionType === 'watched') {
+        btnElement.classList.remove('btn-outline-dark');
+        btnElement.classList.add('btn-success');
+        btnElement.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Watched';
+      } else if (interactionType === 'like') {
+        btnElement.classList.remove('btn-outline-secondary');
+        btnElement.classList.add('btn-primary');
+        btnElement.innerHTML = '<i class="bi bi-hand-thumbs-up-fill me-1"></i> Liked';
+      } else if (interactionType === 'dislike') {
+        btnElement.classList.remove('btn-outline-secondary');
+        btnElement.classList.add('btn-danger');
+        btnElement.innerHTML = '<i class="bi bi-hand-thumbs-down-fill me-1"></i> Disliked';
+      }
+    }
+  })
+  .catch(e => console.error(e));
+}
+
+function recordTalkRating(talkId, ratingValue, starBtn) {
+  recordTalkInteraction(talkId, 'rate', ratingValue, null);
+  const container = document.getElementById('starRatingGroup');
+  const buttons = container.querySelectorAll('.star-btn');
+  buttons.forEach((btn, idx) => {
+    const icon = btn.querySelector('i');
+    if (idx < ratingValue) {
+      icon.className = 'bi bi-star-fill fs-5 text-warning';
+    } else {
+      icon.className = 'bi bi-star fs-5 text-warning';
+    }
+  });
+  const label = document.getElementById('starRatingLabel');
+  if (label) {
+    label.innerText = ratingValue + ' / 5 stars recorded';
+  }
 }
 
 function getCookie(name) {

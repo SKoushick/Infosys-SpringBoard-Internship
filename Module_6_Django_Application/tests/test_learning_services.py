@@ -33,6 +33,8 @@ from apps.talks.models import (
     TalkProgressHeartbeatEvent,
 )
 from apps.talks.services import (
+    create_goal_with_path,
+    get_adaptive_path_progress,
     delete_goal_path,
     delete_learning_goal,
     record_talk_heartbeat,
@@ -685,3 +687,81 @@ class ConcurrencyAndRaceTests(TransactionTestCase):
                 res = delete_goal_path(user=self.user, path_id=self.path.id, max_retries=3, backoff_base=0.01)
                 self.assertTrue(res["deleted"])
                 self.assertGreater(lock_calls[0], 1)
+
+
+class GoalAndPathwayGenerationServiceTests(TestCase):
+    """Test suite for curriculum generation and adaptive progression services."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="path_learner", password="password")
+        self.other_user = User.objects.create_user(username="other_learner", password="password")
+
+    def test_create_goal_with_path_success(self):
+        """Verify successful creation of LearningGoal with sequenced GoalPathItems."""
+        res = create_goal_with_path(
+            user=self.user,
+            title="Artificial Intelligence Mastery",
+            target_topics=["artificial intelligence", "technology"],
+            target_stage="all",
+            talk_count=6,
+        )
+
+        goal = res["goal"]
+        path = res["path"]
+        items = res["items"]
+
+        self.assertEqual(goal.user, self.user)
+        self.assertEqual(goal.title, "Artificial Intelligence Mastery")
+        self.assertEqual(goal.status, "active")
+        self.assertTrue(goal.is_active)
+        self.assertEqual(path.goal, goal)
+        self.assertEqual(len(items), 6)
+
+        # Invariant checks: 1-based sequential ordering and unique talk_ids
+        seen_ids = set()
+        for idx, item in enumerate(items, start=1):
+            self.assertEqual(item.sequence_order, idx)
+            self.assertNotIn(item.talk_id, seen_ids)
+            seen_ids.add(item.talk_id)
+            self.assertIn(item.assigned_stage, ("foundational", "intermediate", "specialized"))
+            self.assertIsNotNone(item.estimated_complexity)
+            self.assertTrue(0.0 <= item.estimated_complexity <= 1.0)
+            self.assertTrue(len(item.rationale) > 10)
+
+    def test_get_adaptive_path_progress_and_security(self):
+        """Verify adaptive progress calculation and cross-user permission denial."""
+        res = create_goal_with_path(
+            user=self.user,
+            title="Neuroscience Progression",
+            target_topics=["neuroscience", "psychology"],
+            target_stage="all",
+            talk_count=4,
+        )
+        path = res["path"]
+        items = res["items"]
+
+        # Initial progress before engagement
+        prog1 = get_adaptive_path_progress(self.user, path.id)
+        self.assertEqual(prog1["status"], "in_progress")
+        self.assertEqual(prog1["completed_count"], 0)
+        self.assertEqual(prog1["overall_completion_percent"], 0.0)
+        self.assertEqual(prog1["next_recommended_talk_id"], items[0].talk_id)
+
+        # Mark first talk as completed
+        TalkProgress.objects.create(
+            user=self.user,
+            talk_id=items[0].talk_id,
+            goal_path=path,
+            dwell_time_seconds=600,
+            completion_percent=100.0,
+            status="completed",
+        )
+
+        prog2 = get_adaptive_path_progress(self.user, path.id)
+        self.assertEqual(prog2["completed_count"], 1)
+        self.assertEqual(prog2["overall_completion_percent"], 25.0)
+        self.assertEqual(prog2["next_recommended_talk_id"], items[1].talk_id)
+
+        # Cross-user access rejection
+        with self.assertRaises(GoalAccessDeniedError):
+            get_adaptive_path_progress(self.other_user, path.id)

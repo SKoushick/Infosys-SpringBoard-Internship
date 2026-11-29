@@ -11,7 +11,28 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from django.contrib.auth.decorators import login_required
 
 from apps.recommendations.services import get_recommender_service
-from apps.talks.models import SavedTalk, UserFeedback, RecommendationEvent
+from apps.talks.models import (
+    SavedTalk,
+    UserFeedback,
+    RecommendationEvent,
+    LearningGoal,
+    GoalPath,
+    GoalPathItem,
+    TalkProgress,
+)
+from apps.talks.services import (
+    create_goal_with_path,
+    get_adaptive_path_progress,
+    delete_goal_path,
+    delete_learning_goal,
+    record_talk_heartbeat,
+    LearningServiceError,
+    GoalPathNotFoundError,
+    LearningGoalNotFoundError,
+    GoalAccessDeniedError,
+    InvalidHeartbeatError,
+    HeartbeatConflictError,
+)
 
 
 @require_GET
@@ -338,3 +359,293 @@ def api_feedback(request):
         "feedback_type": feedback_type,
         "message": "Feedback recorded. Recommender profile updated."
     }, status=200)
+
+
+# ==============================================================================
+# Phase 2 — Goal-Oriented Learning Platform Endpoints
+# ==============================================================================
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def api_learning_goals(request):
+    """
+    GET /api/learning/goals/
+    List authenticated user's learning goals.
+
+    POST /api/learning/goals/
+    Create a new learning goal and automatically synthesize a multi-stage pathway.
+    Payload:
+    {
+        "title": "Mastering Artificial Intelligence",
+        "target_topics": ["artificial intelligence", "technology"],
+        "target_stage": "all",
+        "talk_count": 6,
+        "target_completion_date": "2026-12-31" (optional),
+        "description": "Optional notes"
+    }
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    if request.method == "GET":
+        goals = LearningGoal.objects.for_user(request.user)
+        results = []
+        for g in goals:
+            paths = list(g.paths.values("id", "title", "stage_focus", "status", "created_at"))
+            results.append({
+                "id": g.id,
+                "title": g.title,
+                "description": g.description,
+                "target_topics": g.target_topics,
+                "target_stage": g.target_stage,
+                "status": g.status,
+                "is_active": g.is_active,
+                "target_completion_date": str(g.target_completion_date) if g.target_completion_date else None,
+                "created_at": g.created_at.isoformat(),
+                "paths": paths,
+            })
+        return JsonResponse({"goals": results, "total_count": len(results)})
+
+    # POST request: create goal & path
+    try:
+        if request.content_type == "application/json" and request.body:
+            body = json.loads(request.body)
+        else:
+            body = request.POST
+    except Exception as exc:
+        return JsonResponse({"error": f"Malformed payload: {exc}"}, status=400)
+
+    title = body.get("title", "").strip()
+    target_topics = body.get("target_topics", [])
+    target_stage = body.get("target_stage", "all")
+    talk_count = int(body.get("talk_count", 6))
+    target_date = body.get("target_completion_date", None)
+    desc = body.get("description", "")
+
+    if not title:
+        return JsonResponse({"error": "title is required"}, status=400)
+    if not target_topics:
+        return JsonResponse({"error": "target_topics must be a non-empty list of strings"}, status=400)
+
+    try:
+        result = create_goal_with_path(
+            user=request.user,
+            title=title,
+            target_topics=target_topics,
+            target_stage=target_stage,
+            target_completion_date=target_date,
+            talk_count=talk_count,
+            description=desc,
+        )
+        goal = result["goal"]
+        path = result["path"]
+        items = result["items"]
+
+        return JsonResponse({
+            "status": "success",
+            "message": "Learning goal and progressive pathway created successfully.",
+            "goal": {
+                "id": goal.id,
+                "title": goal.title,
+                "target_topics": goal.target_topics,
+                "target_stage": goal.target_stage,
+                "status": goal.status,
+            },
+            "path": {
+                "id": path.id,
+                "title": path.title,
+                "stage_focus": path.stage_focus,
+                "total_items": len(items),
+                "items": [
+                    {
+                        "talk_id": it.talk_id,
+                        "sequence_order": it.sequence_order,
+                        "assigned_stage": it.assigned_stage,
+                        "estimated_complexity": it.estimated_complexity,
+                        "rationale": it.rationale,
+                    }
+                    for it in items
+                ],
+            },
+        }, status=201)
+    except LearningServiceError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    except Exception as exc:
+        logger.error("Failed to create goal with path: %s", exc, exc_info=True)
+        return JsonResponse({"error": f"Internal server error: {exc}"}, status=500)
+
+
+@csrf_exempt
+@require_http_methods(["GET", "DELETE"])
+def api_goal_detail(request, goal_id: int):
+    """
+    GET /api/learning/goals/<goal_id>/
+    DELETE /api/learning/goals/<goal_id>/
+    Safe goal deletion routes through delete_learning_goal() service.
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    if request.method == "GET":
+        try:
+            goal = LearningGoal.objects.for_user(request.user).get(id=goal_id)
+        except LearningGoal.DoesNotExist:
+            return JsonResponse({"error": f"Goal #{goal_id} not found"}, status=404)
+
+        paths = []
+        for p in goal.paths.all():
+            paths.append({
+                "id": p.id,
+                "title": p.title,
+                "stage_focus": p.stage_focus,
+                "total_items": p.items.count(),
+                "status": p.status,
+            })
+
+        return JsonResponse({
+            "id": goal.id,
+            "title": goal.title,
+            "description": goal.description,
+            "target_topics": goal.target_topics,
+            "target_stage": goal.target_stage,
+            "status": goal.status,
+            "paths": paths,
+        })
+
+    # DELETE
+    try:
+        delete_learning_goal(request.user, goal_id)
+        return JsonResponse({"status": "success", "message": f"LearningGoal #{goal_id} and associated paths safely deleted."})
+    except LearningGoalNotFoundError:
+        return JsonResponse({"error": f"Goal #{goal_id} not found"}, status=404)
+    except GoalAccessDeniedError:
+        return JsonResponse({"error": "Permission denied"}, status=403)
+    except Exception as exc:
+        return JsonResponse({"error": str(exc)}, status=500)
+
+
+@csrf_exempt
+@require_http_methods(["GET", "DELETE"])
+def api_goal_path_detail(request, path_id: int):
+    """
+    GET /api/learning/paths/<path_id>/
+    DELETE /api/learning/paths/<path_id>/
+    Safe path deletion routes through delete_goal_path() service with zero data loss.
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    if request.method == "GET":
+        try:
+            progress_data = get_adaptive_path_progress(request.user, path_id)
+            return JsonResponse(progress_data)
+        except GoalPathNotFoundError:
+            return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
+        except GoalAccessDeniedError:
+            return JsonResponse({"error": "Permission denied"}, status=403)
+        except Exception as exc:
+            return JsonResponse({"error": str(exc)}, status=500)
+
+    # DELETE
+    try:
+        stats = delete_goal_path(request.user, path_id)
+        return JsonResponse({
+            "status": "success",
+            "message": f"GoalPath #{path_id} safely deleted with zero progress data loss.",
+            "merged_records": stats.get("merged_records", 0),
+        })
+    except GoalPathNotFoundError:
+        return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
+    except GoalAccessDeniedError:
+        return JsonResponse({"error": "Permission denied"}, status=403)
+    except Exception as exc:
+        return JsonResponse({"error": str(exc)}, status=500)
+
+
+@require_GET
+def api_path_adaptive_next(request, path_id: int):
+    """
+    GET /api/learning/paths/<path_id>/next/
+    Adaptive learning engine: returns next optimal talk and pacing feedback.
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    try:
+        progress_data = get_adaptive_path_progress(request.user, path_id)
+        return JsonResponse({
+            "path_id": progress_data["path_id"],
+            "status": progress_data["status"],
+            "next_recommended_talk_id": progress_data["next_recommended_talk_id"],
+            "current_stage": progress_data["current_stage"],
+            "completed_count": progress_data["completed_count"],
+            "total_items": progress_data["total_items"],
+            "overall_completion_percent": progress_data["overall_completion_percent"],
+            "pacing_feedback": progress_data["pacing_feedback"],
+        })
+    except GoalPathNotFoundError:
+        return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
+    except GoalAccessDeniedError:
+        return JsonResponse({"error": "Permission denied"}, status=403)
+    except Exception as exc:
+        return JsonResponse({"error": str(exc)}, status=500)
+
+
+@csrf_exempt
+@require_POST
+def api_learning_heartbeat(request):
+    """
+    POST /api/learning/heartbeat/
+    Idempotent engagement telemetry endpoint.
+    Payload:
+    {
+        "client_event_id": "c13885f8-8bb0-4d57-897b-91f868c67990",
+        "talk_id": 42,
+        "goal_path_id": 5 (optional),
+        "dwell_increment": 15
+    }
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    try:
+        if request.content_type == "application/json" and request.body:
+            body = json.loads(request.body)
+        else:
+            body = request.POST
+    except Exception as exc:
+        return JsonResponse({"error": f"Malformed payload: {exc}"}, status=400)
+
+    client_event_id = body.get("client_event_id")
+    talk_id = body.get("talk_id")
+    dwell_increment = body.get("dwell_increment", 15)
+    goal_path_id = body.get("goal_path_id", None)
+
+    if goal_path_id is not None:
+        try:
+            goal_path_id = int(goal_path_id)
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "goal_path_id must be a valid integer if provided"}, status=400)
+
+    try:
+        result = record_talk_heartbeat(
+            user=request.user,
+            client_event_id=client_event_id,
+            talk_id=talk_id,
+            dwell_increment=dwell_increment,
+            goal_path_id=goal_path_id,
+        )
+        return JsonResponse({
+            "status": result["status"],
+            "event_id": result["event_id"],
+            "increment_applied": result["increment_applied"],
+            "dwell_time_seconds": result["progress"].dwell_time_seconds if result["progress"] else 0,
+            "talk_status": result["progress"].status if result["progress"] else "in_progress",
+        }, status=200)
+    except (InvalidHeartbeatError, ValueError) as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    except HeartbeatConflictError as exc:
+        return JsonResponse({"error": str(exc)}, status=409)
+    except Exception as exc:
+        logger.error("Heartbeat telemetry failed: %s", exc, exc_info=True)
+        return JsonResponse({"error": f"Telemetry recording failed: {exc}"}, status=500)

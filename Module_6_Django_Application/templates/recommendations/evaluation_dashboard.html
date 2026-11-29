@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+
+{% block title %}Evaluation Dashboard — TEDMind{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="col-xl-11 col-lg-12 mx-auto">
+
+    <!-- Header Banner -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+      <div class="card-header bg-dark text-white p-4 p-md-5">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <div class="badge bg-success mb-2 px-3 py-1 text-uppercase fw-bold" style="letter-spacing: 0.5px;">
+              <i class="bi bi-shield-check me-1"></i> Module 5 Evaluation Framework
+            </div>
+            <h1 class="fw-bold display-6 mb-2">Recommendation Evaluation Dashboard</h1>
+            <p class="text-secondary small mb-0" style="max-width: 700px;">
+              Comprehensive scientific assessment comparing offline benchmark companion evaluations with live human participant ratings across Relevance, Usefulness, Novelty, and Willingness to Watch.
+            </p>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="{% url 'recommendations:form' %}" class="btn btn-ted">
+              <i class="bi bi-stars me-1"></i> Recommendation Studio
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1: Live Human Participant Evaluation -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+      <div class="card-header bg-white border-bottom p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <span class="badge bg-primary mb-1">Live Qualitative Stream</span>
+          <h4 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-people-fill text-primary me-2"></i>Live Human Participant Evaluation
+          </h4>
+        </div>
+        <div>
+          {% if live_analysis.status == "PENDING_PARTICIPANT_DATA" %}
+          <span class="badge bg-warning text-dark px-3 py-2 fs-7">
+            <i class="bi bi-hourglass-split me-1"></i> Status: Pending Participant Data
+          </span>
+          {% else %}
+          <span class="badge bg-success px-3 py-2 fs-7">
+            <i class="bi bi-check-circle-fill me-1"></i> Status: {{ live_analysis.status }} ({{ live_analysis.total_submissions }} Submissions)
+          </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card-body p-4">
+        {% if live_analysis.status == "PENDING_PARTICIPANT_DATA" %}
+        <div class="p-4 p-md-5 text-center bg-light rounded-3">
+          <div class="text-warning mb-3">
+            <i class="bi bi-hourglass-split fs-1"></i>
+          </div>
+          <h5 class="fw-bold text-dark mb-2">Awaiting Live Participant Evaluations</h5>
+          <p class="text-muted mx-auto mb-4" style="max-width: 580px;">
+            The participant evaluation harness is active and ready to collect responses. Generate recommendations in the studio and click <strong>"Evaluate Quality"</strong> on any candidate talk card to record live human assessments.
+          </p>
+          <a href="{% url 'recommendations:form' %}" class="btn btn-ted px-4">
+            <i class="bi bi-sparkles me-1"></i> Open Recommendation Studio to Evaluate Talks
+          </a>
+        </div>
+        {% else %}
+        <!-- Overall Metric Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-md-3 col-6">
+            <div class="card bg-light border-0 rounded-3 p-3 text-center">
+              <span class="text-muted small fw-semibold">Graded Relevance</span>
+              <div class="display-6 fw-bold text-primary mt-1">{{ live_analysis.overall_metrics.mean_relevance }} <span class="fs-6 text-muted">/ 3.0</span></div>
+              <span class="text-muted small" style="font-size: 0.75rem;">Scale: 0 (Irrelevant) to 3 (Ideal)</span>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="card bg-light border-0 rounded-3 p-3 text-center">
+              <span class="text-muted small fw-semibold">Perceived Usefulness</span>
+              <div class="display-6 fw-bold text-success mt-1">{{ live_analysis.overall_metrics.mean_usefulness }} <span class="fs-6 text-muted">/ 5.0</span></div>
+              <span class="text-muted small" style="font-size: 0.75rem;">Scale: 1 (Low) to 5 (Exceptional)</span>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="card bg-light border-0 rounded-3 p-3 text-center">
+              <span class="text-muted small fw-semibold">Novelty / Serendipity</span>
+              <div class="display-6 fw-bold text-warning mt-1">{{ live_analysis.overall_metrics.mean_novelty }} <span class="fs-6 text-muted">/ 5.0</span></div>
+              <span class="text-muted small" style="font-size: 0.75rem;">Scale: 1 (Obvious) to 5 (Fresh)</span>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="card bg-light border-0 rounded-3 p-3 text-center">
+              <span class="text-muted small fw-semibold">Willingness to Watch</span>
+              <div class="display-6 fw-bold text-danger mt-1">{{ live_analysis.overall_metrics.would_watch_pct }}%</div>
+              <span class="text-muted small" style="font-size: 0.75rem;">{{ live_analysis.total_submissions }} total submissions</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Breakdown by Method -->
+        {% if live_analysis.per_method_metrics %}
+        <h5 class="fw-bold mb-3 text-dark">Algorithm Comparison (Live Human Ratings)</h5>
+        <div class="table-responsive mb-4">
+          <table class="table table-hover align-middle border">
+            <thead class="table-light">
+              <tr>
+                <th>Recommendation Method</th>
+                <th>Submissions</th>
+                <th>Mean Relevance (0-3)</th>
+                <th>Mean Usefulness (1-5)</th>
+                <th>Mean Novelty (1-5)</th>
+                <th>Would Watch %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for method_name, metrics in live_analysis.per_method_metrics.items %}
+              <tr>
+                <td><strong class="text-uppercase">{{ method_name }}</strong></td>
+                <td><span class="badge bg-secondary">{{ metrics.submissions_count }}</span></td>
+                <td><span class="fw-bold text-primary">{{ metrics.mean_relevance }}</span> / 3.0</td>
+                <td><span class="fw-bold text-success">{{ metrics.mean_usefulness }}</span> / 5.0</td>
+                <td><span class="fw-bold text-warning">{{ metrics.mean_novelty }}</span> / 5.0</td>
+                <td><span class="badge bg-danger">{{ metrics.would_watch_pct }}%</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
+        <!-- Breakdown by Rank Position -->
+        {% if live_analysis.per_rank_metrics %}
+        <h5 class="fw-bold mb-3 text-dark">Position Quality & Rank Bias Analysis</h5>
+        <div class="table-responsive mb-4">
+          <table class="table table-sm table-striped align-middle border">
+            <thead class="table-light">
+              <tr>
+                <th>Rank Position</th>
+                <th>Evaluations</th>
+                <th>Relevance</th>
+                <th>Usefulness</th>
+                <th>Novelty</th>
+                <th>Would Watch %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rank_pos, r_metric in live_analysis.per_rank_metrics.items %}
+              <tr>
+                <td><strong>Rank @{{ rank_pos }}</strong></td>
+                <td>{{ r_metric.count }}</td>
+                <td>{{ r_metric.mean_relevance }}</td>
+                <td>{{ r_metric.mean_usefulness }}</td>
+                <td>{{ r_metric.mean_novelty }}</td>
+                <td>{{ r_metric.would_watch_pct }}%</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
+        <!-- Recent Submissions Table -->
+        {% if recent_evaluations %}
+        <h5 class="fw-bold mb-3 text-dark">Recent Participant Submissions</h5>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle border">
+            <thead class="table-light">
+              <tr>
+                <th>Evaluator</th>
+                <th>Talk Title</th>
+                <th>Algorithm</th>
+                <th>Rank</th>
+                <th>Relevance</th>
+                <th>Usefulness</th>
+                <th>Novelty</th>
+                <th>Would Watch</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev in recent_evaluations %}
+              <tr>
+                <td><small>{{ ev.evaluator.username|default:ev.evaluator_name|default:"Participant" }}</small></td>
+                <td><a href="{% url 'talks:detail' ev.talk_id %}" class="text-decoration-none fw-semibold text-dark">{{ ev.talk_title|truncatechars:35 }}</a></td>
+                <td><span class="badge bg-light text-dark border">{{ ev.recommendation_method|upper }}</span></td>
+                <td>@{{ ev.rank_position }}</td>
+                <td><span class="badge {% if ev.relevance_rating >= 2 %}bg-success{% elif ev.relevance_rating == 1 %}bg-warning text-dark{% else %}bg-dark{% endif %}">{{ ev.relevance_rating }}</span></td>
+                <td>{{ ev.usefulness_rating }}★</td>
+                <td>{{ ev.novelty_rating }}★</td>
+                <td>{% if ev.would_watch %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-muted"></i>{% endif %}</td>
+                <td><small class="text-muted">{{ ev.feedback_notes|truncatechars:40|default:"—" }}</small></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Section 2: Offline Benchmark Evaluation -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+      <div class="card-header bg-white border-bottom p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <span class="badge bg-secondary mb-1">Precomputed Benchmark</span>
+          <h4 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-database-check text-secondary me-2"></i>Offline Companion Benchmark (Module 5 Protocol)
+          </h4>
+        </div>
+        <div>
+          <span class="badge bg-dark px-3 py-2 fs-7">
+            {{ offline_report.labeled_records_count|default:"200" }} Graded Records
+          </span>
+        </div>
+      </div>
+
+      <div class="card-body p-4">
+        <p class="text-muted small mb-4">
+          Offline graded relevance assessment conducted across 10 diverse TED queries evaluating 200 candidate recommendations under the formal exponential gain formula: <code>DCG@K = &sum; (2^rel - 1) / log2(rank + 1)</code>.
+        </p>
+
+        {% if offline_report.per_model_evaluation %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle border">
+            <thead class="table-light">
+              <tr>
+                <th>Model Architecture</th>
+                <th>Queries</th>
+                <th>Recommendations</th>
+                <th>Graded NDCG@5</th>
+                <th>Graded MAP@5</th>
+                <th>Grade Distribution (0 / 1 / 2 / 3)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m_name, m_data in offline_report.per_model_evaluation.items %}
+              <tr>
+                <td><strong>{{ m_name }}</strong></td>
+                <td>{{ m_data.labeled_queries_count }}</td>
+                <td>{{ m_data.labeled_recommendations_count }}</td>
+                <td>
+                  <span class="fw-bold {% if m_data.graded_ndcg_at_5 >= 0.98 %}text-success{% else %}text-dark{% endif %} fs-6">
+                    {{ m_data.graded_ndcg_at_5 }}
+                  </span>
+                </td>
+                <td>
+                  <span class="fw-bold {% if m_data.graded_map_at_5 >= 0.98 %}text-success{% else %}text-dark{% endif %} fs-6">
+                    {{ m_data.graded_map_at_5 }}
+                  </span>
+                </td>
+                <td>
+                  <small>
+                    <span class="badge bg-dark">0: {{ m_data.grade_distribution.0|default:0 }}</span>
+                    <span class="badge bg-secondary">1: {{ m_data.grade_distribution.1|default:0 }}</span>
+                    <span class="badge bg-primary">2: {{ m_data.grade_distribution.2|default:0 }}</span>
+                    <span class="badge bg-success">3: {{ m_data.grade_distribution.3|default:0 }}</span>
+                  </small>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
+        <div class="alert alert-light border rounded-3 small text-muted mt-3 mb-0">
+          <i class="bi bi-info-circle me-1 text-primary"></i>
+          <strong>Convention Note:</strong> Under the documented Module 5 protocol, grades &ge; 2.0 (Relevant / Highly Relevant) represent positive hits for Graded MAP computation.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

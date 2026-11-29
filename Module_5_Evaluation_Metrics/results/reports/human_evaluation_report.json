@@ -1,0 +1,85 @@
+{
+  "status": "COMPLETED_HUMAN_EVALUATION",
+  "total_records_prepared": 200,
+  "labeled_records_count": 200,
+  "completion_percentage": 100.0,
+  "binary_relevance_threshold": 2.0,
+  "relevance_threshold_convention": "Grades >= 2.0 (Relevant / Highly Relevant) are treated as binary-relevant hits for Graded MAP.",
+  "overall_grade_distribution": {
+    "2": 87,
+    "1": 78,
+    "0": 31,
+    "3": 4
+  },
+  "per_model_evaluation": {
+    "TF-IDF": {
+      "total_queries_in_template": 10,
+      "labeled_queries_count": 10,
+      "query_coverage_ratio": 1.0,
+      "total_recommendations_count": 50,
+      "labeled_recommendations_count": 50,
+      "annotation_coverage_ratio": 1.0,
+      "graded_ndcg_at_5": 0.9847,
+      "graded_map_at_5": 0.965,
+      "grade_distribution": {
+        "2": 22,
+        "0": 17,
+        "1": 9,
+        "3": 2
+      }
+    },
+    "Semantic": {
+      "total_queries_in_template": 10,
+      "labeled_queries_count": 10,
+      "query_coverage_ratio": 1.0,
+      "total_recommendations_count": 50,
+      "labeled_recommendations_count": 50,
+      "annotation_coverage_ratio": 1.0,
+      "graded_ndcg_at_5": 0.9969,
+      "graded_map_at_5": 0.9867,
+      "grade_distribution": {
+        "1": 23,
+        "2": 22,
+        "0": 5
+      }
+    },
+    "Hybrid": {
+      "total_queries_in_template": 10,
+      "labeled_queries_count": 10,
+      "query_coverage_ratio": 1.0,
+      "total_recommendations_count": 50,
+      "labeled_recommendations_count": 50,
+      "annotation_coverage_ratio": 1.0,
+      "graded_ndcg_at_5": 1.0,
+      "graded_map_at_5": 1.0,
+      "grade_distribution": {
+        "1": 23,
+        "2": 21,
+        "0": 5,
+        "3": 1
+      }
+    },
+    "Hybrid_MMR": {
+      "total_queries_in_template": 10,
+      "labeled_queries_count": 10,
+      "query_coverage_ratio": 1.0,
+      "total_recommendations_count": 50,
+      "labeled_recommendations_count": 50,
+      "annotation_coverage_ratio": 1.0,
+      "graded_ndcg_at_5": 0.9958,
+      "graded_map_at_5": 0.9817,
+      "grade_distribution": {
+        "1": 23,
+        "2": 22,
+        "0": 4,
+        "3": 1
+      }
+    }
+  },
+  "scale": {
+    "0": "Not Relevant: Completely different domain, unhelpful recommendation.",
+    "1": "Slightly Relevant: Tangential keyword or speaker overlap, but poor thematic fit.",
+    "2": "Relevant: Clear shared subject matter, conceptually sound recommendation.",
+    "3": "Highly Relevant: Exemplary companion talk, direct sequel, or deep thematic continuity."
+  }
+}

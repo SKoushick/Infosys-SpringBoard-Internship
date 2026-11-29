@@ -18,13 +18,21 @@ from .learning import (
     ComplexityProfile,
     PedagogicalComplexityEstimator,
 )
+from .collaborative import (
+    CollaborativeRecommender,
+    InteractionMatrixBuilder,
+    InteractionRecord,
+)
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __author__ = "SKoushick"
 
 __all__ = [
     "ComplexityEstimatorConfig",
     "ComplexityProfile",
     "PedagogicalComplexityEstimator",
+    "CollaborativeRecommender",
+    "InteractionMatrixBuilder",
+    "InteractionRecord",
 ]
 

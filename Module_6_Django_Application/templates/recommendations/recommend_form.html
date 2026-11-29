@@ -191,29 +191,40 @@
           <!-- Model Selection Cards -->
           <label class="form-label fw-bold text-dark fs-6 mb-3">Recommendation Architecture</label>
           <div class="row g-3 mb-4">
-            <div class="col-md-4">
+            <div class="col-md-3">
               <label class="selectable-box d-block position-relative h-100">
                 <input type="radio" name="method" value="hybrid" class="form-check-input position-absolute top-0 end-0 m-3" checked>
-                <div class="badge bg-danger mb-2">NDCG@10 = 0.940</div>
+                <div class="badge bg-danger mb-2">Recommended</div>
                 <h6 class="fw-bold mb-1">Multi-Signal Hybrid</h6>
                 <p class="text-muted small mb-0">
-                  Optimal linear fusion ($\alpha=0.60$ S-BERT + $\beta=0.40$ TF-IDF). Balances conceptual semantic meaning with keyword precision.
+                  Tri-signal fusion (Sentence-BERT + TF-IDF + Collaborative). Blends semantic meaning with keyword precision and community taste.
                 </p>
               </label>
             </div>
 
-            <div class="col-md-4">
+            <div class="col-md-3">
+              <label class="selectable-box d-block position-relative h-100">
+                <input type="radio" name="method" value="collaborative" class="form-check-input position-absolute top-0 end-0 m-3">
+                <div class="badge bg-success mb-2">Community Taste</div>
+                <h6 class="fw-bold mb-1">Collaborative Filtering</h6>
+                <p class="text-muted small mb-0">
+                  Item-Item cosine interaction vectors + SVD latent factor decomposition based on community engagement and ratings.
+                </p>
+              </label>
+            </div>
+
+            <div class="col-md-3">
               <label class="selectable-box d-block position-relative h-100">
                 <input type="radio" name="method" value="semantic" class="form-check-input position-absolute top-0 end-0 m-3">
                 <div class="badge bg-primary mb-2">Transformer</div>
                 <h6 class="fw-bold mb-1">Sentence-BERT Semantic</h6>
                 <p class="text-muted small mb-0">
-                  384-dimensional dense embeddings via all-MiniLM-L6-v2. Discovers deep thematic and metaphoric parallels without keyword match.
+                  384-dimensional dense embeddings via all-MiniLM-L6-v2. Discovers deep thematic and conceptual parallels.
                 </p>
               </label>
             </div>
 
-            <div class="col-md-4">
+            <div class="col-md-3">
               <label class="selectable-box d-block position-relative h-100">
                 <input type="radio" name="method" value="tfidf" class="form-check-input position-absolute top-0 end-0 m-3">
                 <div class="badge bg-secondary mb-2">Lexical Match</div>

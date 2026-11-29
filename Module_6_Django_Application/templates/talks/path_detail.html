@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}{{ path.title }} — Learning Roadmap — TEDMind{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'talks:home' %}" class="text-decoration-none">Home</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'talks:learning_dashboard' %}" class="text-decoration-none">Learning Paths</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ goal.title }}</li>
+    </ol>
+  </nav>
+
+  <!-- Roadmap Header Hero -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 text-white" style="background: linear-gradient(135deg, #0d1b2a 0%, #1b263b 65%, #2a3d54 100%);">
+    <div class="row align-items-center">
+      <div class="col-lg-8">
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+          <span class="badge bg-danger rounded-pill px-3 py-1">
+            <i class="bi bi-mortarboard-fill me-1"></i>Curriculum Roadmap
+          </span>
+          <span class="badge bg-secondary rounded-pill px-3 py-1">
+            Stage Focus: {{ path.get_stage_focus_display }}
+          </span>
+          {% if path.is_adaptive %}
+          <span class="badge bg-info text-dark rounded-pill px-3 py-1">
+            <i class="bi bi-cpu me-1"></i>Adaptive Journey Active
+          </span>
+          {% endif %}
+        </div>
+        <h2 class="fw-bold mb-1">{{ goal.title }}</h2>
+        <p class="text-light opacity-80 small mb-2">{{ path.description }}</p>
+        <div class="d-flex flex-wrap gap-1">
+          {% for topic in goal.target_topics %}
+            <span class="badge bg-light text-dark rounded-pill px-2 py-1 small">#{{ topic }}</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+        {% if progress_data %}
+        <div class="bg-white bg-opacity-10 rounded-4 p-3 d-inline-block text-start w-100" style="backdrop-filter: blur(8px);">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold">Overall Completion</span>
+            <span class="fw-bold fs-5 text-warning">{{ progress_data.overall_completion_percent }}%</span>
+          </div>
+          <div class="progress rounded-pill mb-2" style="height: 8px;">
+            <div class="progress-bar bg-warning" role="progressbar" style="width: {{ progress_data.overall_completion_percent }}%;"></div>
+          </div>
+          <div class="small opacity-80 d-flex justify-content-between">
+            <span>{{ progress_data.completed_count }} of {{ progress_data.total_items }} completed</span>
+            <span>{{ progress_data.total_dwell_seconds }}s engaged</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Adaptive Recommendation Notice -->
+  {% if progress_data and progress_data.pacing_feedback %}
+  <div class="alert alert-light border shadow-sm rounded-4 mb-4 p-3 d-flex align-items-center gap-3">
+    <div class="bg-primary bg-opacity-10 text-primary rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+      <i class="bi bi-lightbulb-fill fs-5"></i>
+    </div>
+    <div class="flex-grow-1">
+      <div class="fw-bold text-dark small text-uppercase" style="letter-spacing: 0.05em;">Adaptive Engine Insight</div>
+      <div class="text-muted small">{{ progress_data.pacing_feedback }}</div>
+    </div>
+    {% if progress_data.next_recommended_talk_id %}
+    <div>
+      <a href="{% url 'talks:detail' progress_data.next_recommended_talk_id %}" class="btn btn-ted btn-sm rounded-pill px-3 shadow-xs">
+        <i class="bi bi-play-fill me-1"></i>Watch Next (Talk #{{ progress_data.next_recommended_talk_id }})
+      </a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Sequenced Roadmap Items -->
+  <div class="row">
+    <div class="col-12">
+      <div class="mb-3 d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-diagram-3-fill text-danger me-2"></i>Curriculum Progression Sequence
+        </h5>
+        <span class="small text-muted">
+          Monotonically ordered by pedagogical complexity &amp; prerequisite hierarchy
+        </span>
+      </div>
+
+      <div class="d-flex flex-column gap-3">
+        {% for entry in items_enriched %}
+        {% with it=entry.item talk=entry.talk prog=entry.progress %}
+        <div class="card border-0 shadow-sm rounded-4 p-3 {% if prog.status == 'completed' %}border-start border-4 border-success{% elif prog.status == 'in_progress' %}border-start border-4 border-primary{% else %}border-start border-4 border-secondary{% endif %}">
+          <div class="row align-items-center g-3">
+            <!-- Step badge & Stage -->
+            <div class="col-md-auto text-center" style="min-width: 90px;">
+              <div class="badge bg-dark rounded-circle fs-6 p-2 d-inline-flex align-items-center justify-content-center mb-1" style="width: 38px; height: 38px;">
+                {{ it.sequence_order }}
+              </div>
+              <div>
+                {% if it.assigned_stage == 'foundational' %}
+                  <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small px-2">Foundational</span>
+                {% elif it.assigned_stage == 'intermediate' %}
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill small px-2">Intermediate</span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill small px-2">Specialized</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Content & Rationale -->
+            <div class="col-md">
+              <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                <h6 class="fw-bold mb-0">
+                  {% if talk.title %}
+                    <a href="{% url 'talks:detail' it.talk_id %}" class="text-dark text-decoration-none hover-red">
+                      {{ talk.title }}
+                    </a>
+                  {% else %}
+                    <a href="{% url 'talks:detail' it.talk_id %}" class="text-dark text-decoration-none hover-red">
+                      Talk #{{ it.talk_id }}
+                    </a>
+                  {% endif %}
+                </h6>
+                {% if talk.speaker %}
+                  <span class="text-muted small">&bull; {{ talk.speaker }}</span>
+                {% endif %}
+                {% if talk.duration_minutes %}
+                  <span class="badge bg-light text-muted border rounded-pill small">{{ talk.duration_minutes }}m</span>
+                {% endif %}
+              </div>
+
+              <!-- Rationale quote -->
+              <p class="text-muted small mb-2 fst-italic">
+                <i class="bi bi-chat-left-quote text-danger me-1"></i>{{ it.rationale }}
+              </p>
+
+              <!-- Diagnostic Complexity Metatags -->
+              <div class="d-flex align-items-center gap-3 small text-muted flex-wrap">
+                <span>
+                  <i class="bi bi-speedometer2 text-danger me-1"></i>Estimated Complexity: 
+                  <strong>{{ it.estimated_complexity|floatformat:2 }}</strong>
+                </span>
+                <span>
+                  <i class="bi bi-shield-check text-success me-1"></i>Evidence Quality: 
+                  <span class="text-capitalize">{{ it.evidence_quality }}</span>
+                </span>
+                {% if prog.dwell_time_seconds %}
+                <span>
+                  <i class="bi bi-stopwatch text-primary me-1"></i>Dwell Time: 
+                  <strong>{{ prog.dwell_time_seconds }}s</strong>
+                </span>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Action & Status -->
+            <div class="col-md-auto text-md-end">
+              <div class="mb-2">
+                {% if prog.status == 'completed' %}
+                  <span class="badge bg-success rounded-pill px-3 py-2"><i class="bi bi-check-circle-fill me-1"></i>Completed</span>
+                {% elif prog.status == 'in_progress' %}
+                  <span class="badge bg-primary rounded-pill px-3 py-2"><i class="bi bi-play-circle-fill me-1"></i>In Progress</span>
+                {% else %}
+                  <span class="badge bg-light text-secondary border rounded-pill px-3 py-2"><i class="bi bi-circle me-1"></i>Not Started</span>
+                {% endif %}
+              </div>
+              <div class="d-flex gap-2 justify-content-md-end">
+                <a href="{% url 'talks:detail' it.talk_id %}" class="btn btn-outline-dark btn-sm rounded-pill px-3">
+                  <i class="bi bi-play-fill me-1"></i>Watch Talk
+                </a>
+                <button type="button" class="btn btn-sm btn-light border rounded-pill px-2" title="Send 15s Heartbeat Telemetry" onclick="sendHeartbeat({{ it.talk_id }}, {{ path.id }})">
+                  <i class="bi bi-activity text-danger"></i> +15s
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endwith %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Interactive Telemetry Heartbeat Dispatcher (Phase 2)
+function sendHeartbeat(talkId, goalPathId) {
+  const eventId = ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
+    (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
+  );
+  
+  fetch('/api/learning/heartbeat/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token }}',
+    },
+    body: JSON.stringify({
+      client_event_id: eventId,
+      talk_id: talkId,
+      goal_path_id: goalPathId,
+      dwell_increment: 15
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.status === 'success' || data.status === 'duplicate') {
+      // Reload page to display updated progress
+      window.location.reload();
+    } else {
+      alert('Telemetry error: ' + (data.error || 'Unknown error'));
+    }
+  })
+  .catch(err => {
+    console.error('Heartbeat telemetry request failed:', err);
+  });
+}
+</script>
+{% endblock %}

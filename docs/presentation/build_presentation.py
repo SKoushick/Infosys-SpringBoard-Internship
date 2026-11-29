@@ -767,10 +767,10 @@ def build_presentation():
     p.space_after = Pt(10)
     
     p2_points = [
-        ("Pedagogical Complexity Profiling", "Implemented automated complexity scoring combining Flesch-Kincaid readability, Type-Token lexical richness, and speaking rate."),
-        ("Stage Classification", "Structures presentations into Foundational (<0.40), Intermediate (0.40–0.70), and Specialized (>0.70) learning stages."),
-        ("Safe Transactional Deletion", "Architected delete_goal_path service that safely merges accumulated dwell time and ratings into general progress before path removal (zero data loss)."),
-        ("Idempotent Telemetry Tracking", "Enforces composite uniqueness on (user, client_event_id) to guarantee exactly-once dwell time increment under network retries."),
+        ("Pedagogical Complexity Profiling", "Implemented automated complexity scoring combining lexical diversity (MATTR), speaking pace (WPM), and domain specialization."),
+        ("Curriculum Stage Sequencing", "Calibrated monotonic progression across all 3 stages: Foundational (<0.35, 664 talks), Intermediate (0.35–0.48, 1,543 talks), and Specialized (>=0.48, 343 talks)."),
+        ("Safe Transactional Deletion", "Architected delete_goal_path service that atomically merges accumulated dwell time and ratings into general progress before path removal."),
+        ("Adaptive Journey & Telemetry", "Dynamic 'Next Best Talk' adaptive re-ranking engine with composite uniqueness on (user, client_event_id) for idempotent telemetry."),
     ]
     for h, b in p2_points:
         p = tf_p2.add_paragraph()
@@ -818,7 +818,7 @@ def build_presentation():
     # 3 Summary Cards
     conclusions = [
         ("Engineering Rigor & Quality",
-         "Delivered 110 automated tests (100% pass rate) spanning data ingestion, vector algebra, ranking metrics, Django views, REST APIs, and database concurrency.\n\nZero data loss across all migrations and test cycles.",
+         "Delivered 126 automated tests (100% pass rate) spanning data ingestion, vector algebra, ranking metrics, Django views, REST APIs, and database concurrency.\n\nSafe progress merging across all migrations and test cycles.",
          CLR_ACCENT_GREEN),
         ("Pedagogical Innovation",
          "Demonstrated that recommendation engines can transcend passive clickbait by combining lexical precision, transformer embeddings, MMR diversity (+20.6%), and cognitive complexity progression.",

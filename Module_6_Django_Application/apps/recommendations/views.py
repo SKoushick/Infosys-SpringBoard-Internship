@@ -2,13 +2,23 @@
 Views for generating and displaying TED Talk recommendations.
 """
 
+import logging
 import time
+from pathlib import Path
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.contrib import messages
 
 from apps.recommendations.services import get_recommender_service
-from apps.talks.models import SavedTalk, UserFeedback, RecommendationEvent
+from apps.talks.models import (
+    SavedTalk,
+    UserFeedback,
+    RecommendationEvent,
+    UserInteraction,
+    HumanEvaluation,
+)
+
+logger = logging.getLogger(__name__)
 
 
 CURATED_INTEREST_TAGS = [
@@ -93,7 +103,7 @@ def recommend_results_view(request):
 
     use_saved_profile = data.get("use_saved_profile") == "1"
     method = data.get("method", "hybrid").lower().strip()
-    if method not in ("tfidf", "semantic", "hybrid"):
+    if method not in ("tfidf", "semantic", "hybrid", "collaborative", "cf"):
         method = "hybrid"
 
     try:
@@ -103,6 +113,11 @@ def recommend_results_view(request):
     top_k = max(1, min(20, top_k))
 
     apply_mmr = data.get("apply_mmr") in ("1", "true", "on", True)
+
+    try:
+        cf_weight = float(data.get("cf_weight", 0.20))
+    except (ValueError, TypeError):
+        cf_weight = 0.20
 
     seed_talk_id = None
     if seed_talk_id_raw:
@@ -136,8 +151,11 @@ def recommend_results_view(request):
         )
         disliked_talk_ids = [r.talk_id for r in disliked_records]
 
+    # Active user identifier for collaborative filtering
+    user_id = request.user.username if request.user.is_authenticated else (request.session.session_key or None)
+
     # Validate that at least one valid input signal is provided
-    if not seed_talk_id and not query_text and not selected_tags and not liked_talk_ids:
+    if not seed_talk_id and not query_text and not selected_tags and not liked_talk_ids and not (method in ("collaborative", "cf") and user_id):
         messages.warning(
             request,
             "Please provide at least one recommendation input: select a talk, choose interest tags, or describe what you want to learn.",
@@ -160,6 +178,8 @@ def recommend_results_view(request):
             top_k=top_k,
             apply_mmr=apply_mmr,
             exclude_talk_ids=set(disliked_talk_ids) if disliked_talk_ids else None,
+            user_id=user_id,
+            collaborative_weight=cf_weight,
         )
     else:
         recommendations = service.recommend_by_interests(
@@ -170,6 +190,8 @@ def recommend_results_view(request):
             method=method,
             top_k=top_k,
             apply_mmr=apply_mmr,
+            user_id=user_id,
+            collaborative_weight=cf_weight,
         )
 
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -192,9 +214,11 @@ def recommend_results_view(request):
         pass
 
     method_labels = {
-        "hybrid": "Multi-Signal Hybrid (TF-IDF + Semantic)",
+        "hybrid": "Multi-Signal Hybrid (TF-IDF + Semantic + CF)",
         "tfidf": "TF-IDF Lexical Matcher",
         "semantic": "Sentence-BERT Semantic Embeddings",
+        "collaborative": "Collaborative Filtering (Item-Item & SVD)",
+        "cf": "Collaborative Filtering (Item-Item & SVD)",
     }
 
     context = {
@@ -210,8 +234,205 @@ def recommend_results_view(request):
         "top_k": top_k,
         "apply_mmr": apply_mmr,
         "latency_ms": latency_ms,
+        "cf_weight": cf_weight,
     }
     return render(request, "recommendations/results.html", context)
+
+
+def evaluate_recommendation_view(request):
+    """
+    Page for human participant qualitative evaluation of recommendation items.
+    Collects 4-dimensional feedback:
+    1. Graded Relevance (0-3)
+    2. Usefulness (1-5)
+    3. Novelty / Serendipity (1-5)
+    4. Willingness to Watch (binary)
+    5. Qualitative Notes
+    """
+    service = get_recommender_service()
+
+    if request.method == "POST":
+        talk_id_raw = request.POST.get("talk_id")
+        query_talk_id_raw = request.POST.get("query_talk_id")
+        query_text = request.POST.get("query_text", "").strip()
+        method = request.POST.get("recommendation_method", "hybrid").strip().lower()
+        rank_pos_raw = request.POST.get("rank_position", "1")
+        relevance_raw = request.POST.get("relevance_rating")
+        usefulness_raw = request.POST.get("usefulness_rating", "3")
+        novelty_raw = request.POST.get("novelty_rating", "3")
+        would_watch = request.POST.get("would_watch") in ("1", "true", "on", True)
+        feedback_notes = request.POST.get("feedback_notes", "").strip()
+        evaluator_name = request.POST.get("evaluator_name", "").strip()
+
+        if not talk_id_raw or relevance_raw is None:
+            messages.error(request, "Recommended talk and Relevance Rating are required.")
+            return redirect(request.META.get("HTTP_REFERER") or "recommendations:form")
+
+        try:
+            talk_id = int(talk_id_raw)
+            query_talk_id = int(query_talk_id_raw) if query_talk_id_raw else None
+            rank_position = max(1, min(50, int(rank_pos_raw)))
+            relevance_rating = int(relevance_raw)
+            usefulness_rating = max(1, min(5, int(usefulness_raw)))
+            novelty_rating = max(1, min(5, int(novelty_raw)))
+        except (ValueError, TypeError) as e:
+            messages.error(request, f"Invalid numerical evaluation input: {e}")
+            return redirect(request.META.get("HTTP_REFERER") or "recommendations:form")
+
+        user = request.user if request.user.is_authenticated else None
+        if not user and not request.session.session_key:
+            request.session.create()
+        session_key = request.session.session_key or ""
+
+        talk_data = service.get_talk_by_id(talk_id)
+        talk_title = talk_data["title"] if talk_data else f"Talk #{talk_id}"
+
+        # Prevent duplicate submissions by the same evaluator for the same item/query/method
+        existing = HumanEvaluation.objects.filter(
+            evaluator=user,
+            evaluator_session=session_key if not user else "",
+            talk_id=talk_id,
+            query_talk_id=query_talk_id,
+            query_text=query_text,
+            recommendation_method=method,
+        ).first()
+
+        if existing:
+            # Update existing submission
+            existing.relevance_rating = relevance_rating
+            existing.usefulness_rating = usefulness_rating
+            existing.novelty_rating = novelty_rating
+            existing.would_watch = would_watch
+            existing.feedback_notes = feedback_notes
+            existing.evaluator_name = evaluator_name or existing.evaluator_name
+            existing.rank_position = rank_position
+            existing.save()
+            messages.success(request, f"Updated your evaluation rating for '{talk_title}'.")
+        else:
+            HumanEvaluation.objects.create(
+                evaluator=user,
+                evaluator_session=session_key if not user else "",
+                evaluator_name=evaluator_name,
+                talk_id=talk_id,
+                talk_title=talk_title,
+                query_talk_id=query_talk_id,
+                query_text=query_text,
+                recommendation_method=method,
+                rank_position=rank_position,
+                relevance_rating=relevance_rating,
+                usefulness_rating=usefulness_rating,
+                novelty_rating=novelty_rating,
+                would_watch=would_watch,
+                feedback_notes=feedback_notes,
+            )
+            messages.success(request, f"Thank you! Your evaluation for '{talk_title}' was recorded.")
+
+        return redirect("recommendations:evaluation_dashboard")
+
+    # GET request - prepare form context
+    talk_id_raw = request.GET.get("talk_id")
+    if not talk_id_raw:
+        messages.info(request, "Select a recommended talk to evaluate.")
+        return redirect("recommendations:form")
+
+    try:
+        talk_id = int(talk_id_raw)
+    except (ValueError, TypeError):
+        return redirect("recommendations:form")
+
+    talk = service.get_talk_by_id(talk_id)
+    if not talk:
+        messages.error(request, "Talk not found.")
+        return redirect("recommendations:form")
+
+    query_talk_id_raw = request.GET.get("query_talk_id")
+    query_talk = None
+    if query_talk_id_raw:
+        try:
+            query_talk = service.get_talk_by_id(int(query_talk_id_raw))
+        except (ValueError, TypeError):
+            pass
+
+    method = request.GET.get("method", "hybrid").lower()
+    rank_pos = request.GET.get("rank", "1")
+    query_text = request.GET.get("query_text", "")
+
+    # Check for existing evaluation to pre-fill
+    user = request.user if request.user.is_authenticated else None
+    session_key = request.session.session_key or ""
+    existing_eval = None
+    if user:
+        existing_eval = HumanEvaluation.objects.filter(evaluator=user, talk_id=talk_id).first()
+    elif session_key:
+        existing_eval = HumanEvaluation.objects.filter(evaluator_session=session_key, talk_id=talk_id).first()
+
+    context = {
+        "talk": talk,
+        "query_talk": query_talk,
+        "query_talk_id": query_talk["talk_id"] if query_talk else "",
+        "query_text": query_text,
+        "method": method,
+        "rank_position": rank_pos,
+        "existing_eval": existing_eval,
+    }
+    return render(request, "recommendations/evaluate.html", context)
+
+
+def evaluation_dashboard_view(request):
+    """
+    Module 5 Evaluation Dashboard:
+    Compares Offline Evaluation Benchmarks (Offline Proxy / Content Companion)
+    against Live Human Participant Qualitative Evaluation.
+    """
+    import json
+
+    # 1. Load offline benchmark report
+    offline_report = {}
+    report_path = (
+        Path(__file__).resolve().parent.parent.parent.parent
+        / "Module_5_Evaluation_Metrics"
+        / "results"
+        / "reports"
+        / "human_evaluation_status.json"
+    )
+    if report_path.exists():
+        try:
+            with open(report_path, "r", encoding="utf-8") as f:
+                offline_report = json.load(f)
+        except Exception as e:
+            logger.warning(f"Failed to read offline evaluation status: {e}")
+
+    # 2. Analyze live human evaluations from database
+    live_evaluations = list(HumanEvaluation.objects.all().order_by("-created_at"))
+
+    try:
+        from evaluation.human_evaluation import analyze_interactive_human_evaluations
+    except ImportError:
+        try:
+            import sys
+            m5_path = Path(__file__).resolve().parent.parent.parent.parent / "Module_5_Evaluation_Metrics" / "src"
+            if str(m5_path) not in sys.path:
+                sys.path.insert(0, str(m5_path))
+            from evaluation.human_evaluation import analyze_interactive_human_evaluations
+        except Exception:
+            analyze_interactive_human_evaluations = None
+
+    if analyze_interactive_human_evaluations:
+        live_analysis = analyze_interactive_human_evaluations(live_evaluations)
+    else:
+        live_analysis = {
+            "status": "PENDING_PARTICIPANT_DATA",
+            "total_submissions": len(live_evaluations),
+            "message": "Analysis module not available in path.",
+        }
+
+    context = {
+        "offline_report": offline_report,
+        "live_analysis": live_analysis,
+        "recent_evaluations": live_evaluations[:10],
+        "has_live_data": len(live_evaluations) > 0,
+    }
+    return render(request, "recommendations/evaluation_dashboard.html", context)
 
 
 def api_search_titles_view(request):

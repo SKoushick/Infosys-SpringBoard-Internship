@@ -138,3 +138,85 @@ class TEDMindApiTests(TestCase):
         self.assertEqual(data["status"], "success")
         self.assertEqual(data["talk_id"], 1)
         self.assertEqual(data["feedback_type"], "like")
+
+    def test_api_learning_goals_create_and_list(self):
+        """Verify POST and GET /api/learning/goals/."""
+        self.client.login(username="api_tester", password="SecurePassword2026!")
+
+        # 1. POST to create goal & synthesize pathway
+        url = reverse("api:learning_goals")
+        payload = {
+            "title": "Quantum Physics Journey",
+            "target_topics": ["physics", "quantum"],
+            "target_stage": "all",
+            "talk_count": 4,
+        }
+        res_post = self.client.post(
+            url,
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(res_post.status_code, 201)
+        data = res_post.json()
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["goal"]["title"], "Quantum Physics Journey")
+        self.assertEqual(data["path"]["total_items"], 4)
+
+        # 2. GET to list user goals
+        res_get = self.client.get(url)
+        self.assertEqual(res_get.status_code, 200)
+        list_data = res_get.json()
+        self.assertEqual(list_data["total_count"], 1)
+        self.assertEqual(list_data["goals"][0]["title"], "Quantum Physics Journey")
+
+    def test_api_learning_adaptive_next_and_heartbeat(self):
+        """Verify adaptive next recommendation and idempotent heartbeat telemetry."""
+        import uuid
+        self.client.login(username="api_tester", password="SecurePassword2026!")
+
+        # Create goal first
+        res_post = self.client.post(
+            reverse("api:learning_goals"),
+            data=json.dumps({
+                "title": "Behavioral Economics Sprint",
+                "target_topics": ["economics", "psychology"],
+                "talk_count": 3,
+            }),
+            content_type="application/json",
+        )
+        path_id = res_post.json()["path"]["id"]
+        first_talk_id = res_post.json()["path"]["items"][0]["talk_id"]
+
+        # Check adaptive next talk
+        next_url = reverse("api:path_adaptive_next", kwargs={"path_id": path_id})
+        res_next = self.client.get(next_url)
+        self.assertEqual(res_next.status_code, 200)
+        self.assertEqual(res_next.json()["next_recommended_talk_id"], first_talk_id)
+
+        # Send telemetry heartbeat
+        hb_url = reverse("api:learning_heartbeat")
+        event_uuid = str(uuid.uuid4())
+        hb_payload = {
+            "client_event_id": event_uuid,
+            "talk_id": first_talk_id,
+            "goal_path_id": path_id,
+            "dwell_increment": 15,
+        }
+        res_hb = self.client.post(
+            hb_url,
+            data=json.dumps(hb_payload),
+            content_type="application/json",
+        )
+        self.assertEqual(res_hb.status_code, 200)
+        self.assertEqual(res_hb.json()["status"], "success")
+        self.assertEqual(res_hb.json()["dwell_time_seconds"], 15)
+
+        # Replay duplicate heartbeat -> idempotent handling (status: duplicate, increment_applied: False)
+        res_hb_dup = self.client.post(
+            hb_url,
+            data=json.dumps(hb_payload),
+            content_type="application/json",
+        )
+        self.assertEqual(res_hb_dup.status_code, 200)
+        self.assertEqual(res_hb_dup.json()["status"], "duplicate")
+        self.assertFalse(res_hb_dup.json()["increment_applied"])

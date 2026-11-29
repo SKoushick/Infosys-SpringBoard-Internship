@@ -3,6 +3,7 @@ Views for TEDMind Talks Application.
 Manages dashboard, catalogue exploration, talk details, collections, and bookmarks.
 """
 
+import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -15,6 +16,10 @@ from apps.talks.models import (
     CollectionItem,
     ViewingHistory,
     UserFeedback,
+    UserInteraction,
+    HumanEvaluation,
+    GoalPath,
+    LearningGoal,
 )
 from apps.recommendations.services import get_recommender_service
 
@@ -345,6 +350,221 @@ def record_feedback_ajax(request):
     return JsonResponse({"status": "ok", "message": "Feedback recorded."})
 
 
+@require_POST
+def record_interaction_ajax(request):
+    """
+    AJAX endpoint to record explicit user interactions for collaborative filtering.
+    Signals supported: 'like', 'dislike', 'save', 'watched', 'rate', 'feedback'.
+    """
+    try:
+        data = json.loads(request.body) if request.body else request.POST
+    except Exception:
+        data = request.POST
+
+    talk_id_raw = data.get("talk_id")
+    interaction_type = data.get("interaction_type", "").strip().lower()
+    if not talk_id_raw or not interaction_type:
+        return JsonResponse({"status": "error", "message": "talk_id and interaction_type are required"}, status=400)
+
+    try:
+        talk_id = int(talk_id_raw)
+    except (ValueError, TypeError):
+        return JsonResponse({"status": "error", "message": "Invalid talk_id"}, status=400)
+
+    valid_types = {"like", "dislike", "save", "watched", "rate", "feedback"}
+    if interaction_type not in valid_types:
+        return JsonResponse({"status": "error", "message": f"Unsupported interaction_type: {interaction_type}"}, status=400)
+
+    rating_value = None
+    if "rating_value" in data and data["rating_value"] is not None and str(data["rating_value"]).strip():
+        try:
+            rating_value = float(data["rating_value"])
+            if not (1.0 <= rating_value <= 5.0):
+                return JsonResponse({"status": "error", "message": "rating_value must be between 1.0 and 5.0"}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({"status": "error", "message": "Invalid rating_value"}, status=400)
+
+    recommendation_source = data.get("recommendation_source", "direct")
+    notes = data.get("notes", "")
+
+    user = request.user if request.user.is_authenticated else None
+    if not user and not request.session.session_key:
+        request.session.create()
+    session_key = request.session.session_key or ""
+
+    # Record or update interaction
+    if user:
+        interaction, created = UserInteraction.objects.update_or_create(
+            user=user,
+            talk_id=talk_id,
+            interaction_type=interaction_type,
+            defaults={
+                "session_key": session_key,
+                "rating_value": rating_value,
+                "recommendation_source": recommendation_source,
+                "notes": notes,
+            },
+        )
+    else:
+        # Session-based for guest
+        interaction, created = UserInteraction.objects.update_or_create(
+            session_key=session_key,
+            talk_id=talk_id,
+            interaction_type=interaction_type,
+            defaults={
+                "rating_value": rating_value,
+                "recommendation_source": recommendation_source,
+                "notes": notes,
+            },
+        )
+
+    # Sync with ViewingHistory if watched
+    if interaction_type == "watched":
+        ViewingHistory.objects.create(
+            user=user,
+            session_key=session_key if not user else None,
+            talk_id=talk_id,
+        )
+
+    # Sync with SavedTalk if save
+    if interaction_type == "save":
+        service = get_recommender_service()
+        talk = service.get_talk_by_id(talk_id)
+        if talk:
+            SavedTalk.objects.get_or_create(
+                user=user,
+                session_key=session_key if not user else None,
+                talk_id=talk_id,
+                defaults={
+                    "title": talk["title"],
+                    "speaker": talk["main_speaker"],
+                    "tags": ", ".join(talk["tags"][:3]),
+                    "is_liked": True,
+                },
+            )
+
+    return JsonResponse({
+        "status": "ok",
+        "action": "created" if created else "updated",
+        "talk_id": talk_id,
+        "interaction_type": interaction_type,
+        "rating_value": rating_value,
+        "weight": interaction.implicit_weight,
+    })
+
+
 def about_view(request):
     """About page detailing problem, architecture, metrics, and technologies."""
     return render(request, "talks/about.html")
+
+
+# ==============================================================================
+# Phase 2 — Goal-Oriented Learning Platform Views
+# ==============================================================================
+
+@login_required
+def learning_dashboard_view(request):
+    """
+    User-facing Learning Pathways Dashboard (Phase 2).
+    Lists active goals, progressive paths, and handles new pathway creation.
+    """
+    from .services import create_goal_with_path, get_adaptive_path_progress
+    from .models import LearningGoal
+
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        raw_topics = request.POST.get("target_topics", "")
+        target_stage = request.POST.get("target_stage", "all")
+        target_date = request.POST.get("target_completion_date") or None
+        desc = request.POST.get("description", "")
+        try:
+            talk_count = int(request.POST.get("talk_count", 6))
+        except (ValueError, TypeError):
+            talk_count = 6
+
+        topics = [t.strip().lower() for t in raw_topics.split(",") if t.strip()]
+        if not title:
+            messages.error(request, "Goal title cannot be empty.")
+        elif not topics:
+            messages.error(request, "Please enter at least one target topic (e.g. artificial intelligence, psychology).")
+        else:
+            try:
+                res = create_goal_with_path(
+                    user=request.user,
+                    title=title,
+                    target_topics=topics,
+                    target_stage=target_stage,
+                    target_completion_date=target_date,
+                    talk_count=talk_count,
+                    description=desc,
+                )
+                messages.success(request, f"Learning Goal '{title}' created with a {len(res['items'])}-talk progressive pathway!")
+                return redirect("talks:path_detail", path_id=res["path"].id)
+            except Exception as e:
+                messages.error(request, f"Error creating learning path: {e}")
+
+    goals = LearningGoal.objects.for_user(request.user).prefetch_related("paths__items")
+    goal_summaries = []
+    for g in goals:
+        for p in g.paths.all():
+            try:
+                prog = get_adaptive_path_progress(request.user, p.id)
+            except Exception:
+                prog = None
+            goal_summaries.append({"goal": g, "path": p, "progress": prog})
+
+    context = {
+        "goals": goals,
+        "goal_summaries": goal_summaries,
+    }
+    return render(request, "talks/learning_dashboard.html", context)
+
+
+@login_required
+def path_detail_view(request, path_id: int):
+    """
+    Interactive Learning Roadmap View (Phase 2).
+    Shows stages, complexity scores, talk cards, and telemetry tracking.
+    """
+    from .services import get_adaptive_path_progress
+    from .models import GoalPath
+    from apps.recommendations.services import get_recommender_service
+
+    try:
+        path = GoalPath.objects.select_related("goal").get(id=path_id)
+    except GoalPath.DoesNotExist:
+        messages.error(request, "Learning path not found.")
+        return redirect("talks:learning_dashboard")
+
+    if path.goal.user_id != request.user.id and not request.user.is_staff:
+        messages.error(request, "You do not have permission to view this path.")
+        return redirect("talks:learning_dashboard")
+
+    try:
+        progress_data = get_adaptive_path_progress(request.user, path_id)
+    except Exception as e:
+        messages.error(request, f"Error loading progress: {e}")
+        progress_data = None
+
+    rec_service = get_recommender_service()
+    items = list(path.items.all().order_by("sequence_order"))
+    items_enriched = []
+    for item in items:
+        talk_meta = rec_service.get_talk_by_id(item.talk_id) or {}
+        p_item_prog = next(
+            (p for p in (progress_data["items_progress"] if progress_data else []) if p["talk_id"] == item.talk_id),
+            {}
+        )
+        items_enriched.append({
+            "item": item,
+            "talk": talk_meta,
+            "progress": p_item_prog,
+        })
+
+    context = {
+        "path": path,
+        "goal": path.goal,
+        "progress_data": progress_data,
+        "items_enriched": items_enriched,
+    }
+    return render(request, "talks/path_detail.html", context)

@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 import pandas as pd
 
-from ted_recommender.config import RecommenderConfig
+from ted_recommender.config import RecommenderConfig, MODULE_4_MODELS_DIR
 from ted_recommender.data import load_dataset, parse_tags
 from ted_recommender.features import FeaturePipeline
 from ted_recommender.recommender import (
@@ -26,6 +26,11 @@ from ted_recommender.recommender import (
     SemanticRecommender,
     HybridRecommender,
     RecommendationResult,
+)
+from ted_recommender.collaborative import (
+    CollaborativeRecommender,
+    InteractionRecord,
+    InteractionMatrixBuilder,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,6 +50,7 @@ class RecommenderService:
         self.tfidf_rec: Optional[ContentBasedRecommender] = None
         self.semantic_rec: Optional[SemanticRecommender] = None
         self.hybrid_rec: Optional[HybridRecommender] = None
+        self.collaborative_rec: Optional[CollaborativeRecommender] = None
         self.id_to_talk: Dict[int, Dict[str, Any]] = {}
         self.top_tags: List[Tuple[str, int]] = []
         self._initialize()
@@ -82,6 +88,9 @@ class RecommenderService:
             self.tfidf_rec = ContentBasedRecommender(self.df, self.pipeline, self.config)
             self.semantic_rec = SemanticRecommender(self.df, self.pipeline, self.config)
             self.hybrid_rec = HybridRecommender(self.df, self.pipeline, self.config)
+            self.collaborative_rec = CollaborativeRecommender(self.df, self.config)
+            self._load_or_sync_collaborative()
+            self.hybrid_rec.set_collaborative_recommender(self.collaborative_rec)
 
             # 4. Precompute fast in-memory talk dictionary
             tag_counter: Dict[str, int] = {}
@@ -119,6 +128,46 @@ class RecommenderService:
         except Exception as e:
             logger.error(f"Failed to initialize RecommenderService: {e}", exc_info=True)
             self.is_initialized = False
+
+    def _load_or_sync_collaborative(self):
+        """Attempts to load persisted collaborative model or syncs from UserInteraction records."""
+        cf_model_path = MODULE_4_MODELS_DIR / "collaborative_model.pkl"
+        if cf_model_path.exists():
+            try:
+                self.collaborative_rec = CollaborativeRecommender.load_model(
+                    cf_model_path, df=self.df, config=self.config
+                )
+                logger.info("Loaded persisted CollaborativeRecommender model.")
+                return
+            except Exception as e:
+                logger.warning(f"Could not load persisted CF model ({e}); will sync from DB.")
+
+        self.sync_collaborative_from_db(save_artifact=False)
+
+    def sync_collaborative_from_db(self, save_artifact: bool = True) -> Dict[str, Any]:
+        """Queries UserInteraction records from Django DB and fits CollaborativeRecommender."""
+        try:
+            from apps.talks.models import UserInteraction
+            interactions = list(UserInteraction.objects.all())
+        except Exception as e:
+            logger.debug(f"UserInteraction table not accessible or empty: {e}")
+            interactions = []
+
+        if not hasattr(self, "collaborative_rec") or self.collaborative_rec is None:
+            self.collaborative_rec = CollaborativeRecommender(self.df, self.config)
+
+        self.collaborative_rec.fit(interactions)
+        if self.hybrid_rec is not None:
+            self.hybrid_rec.set_collaborative_recommender(self.collaborative_rec)
+
+        if save_artifact and interactions:
+            try:
+                cf_model_path = MODULE_4_MODELS_DIR / "collaborative_model.pkl"
+                self.collaborative_rec.save_model(cf_model_path)
+            except Exception as e:
+                logger.warning(f"Could not persist CF model to disk: {e}")
+
+        return self.collaborative_rec.get_diagnostics()
 
     def get_talk_by_id(self, talk_id: int) -> Optional[Dict[str, Any]]:
         """Retrieve pre-formatted talk metadata by talk ID."""
@@ -225,6 +274,7 @@ class RecommenderService:
                 "combined_score": round(float(explanation.combined_score), 4),
                 "tfidf_score": round(float(explanation.tfidf_score), 4) if explanation.tfidf_score is not None else None,
                 "semantic_score": round(float(explanation.semantic_score), 4) if explanation.semantic_score is not None else None,
+                "collaborative_score": round(float(explanation.collaborative_score), 4) if explanation.collaborative_score is not None else None,
             },
             "event": t_data.get("event", "TED"),
             "published_year": t_data.get("published_year", ""),
@@ -238,6 +288,8 @@ class RecommenderService:
         apply_mmr: bool = True,
         filter_tags: Optional[List[str]] = None,
         exclude_talk_ids: Optional[Set[int]] = None,
+        user_id: Optional[str] = None,
+        collaborative_weight: Optional[float] = None,
     ) -> List[Dict[str, Any]]:
         """
         Generate recommendations similar to a seed talk using the chosen model.
@@ -248,7 +300,17 @@ class RecommenderService:
         top_k = max(1, min(20, int(top_k)))
         method = method.lower().strip()
 
-        if method == "tfidf":
+        if method in ("collaborative", "cf"):
+            if self.collaborative_rec is None or not self.collaborative_rec.is_fitted:
+                self.sync_collaborative_from_db(save_artifact=False)
+            raw_recs = self.collaborative_rec.recommend_for_talk(
+                talk_id=seed_talk_id,
+                top_k=top_k,
+                filter_tags=filter_tags,
+                exclude_talk_ids=exclude_talk_ids,
+                apply_mmr=apply_mmr,
+            )
+        elif method == "tfidf":
             raw_recs = self.tfidf_rec.recommend_for_talk(
                 talk_id=seed_talk_id,
                 top_k=top_k,
@@ -265,12 +327,14 @@ class RecommenderService:
                 apply_mmr=apply_mmr,
             )
         else:  # hybrid (default)
-            raw_recs = self.hybrid_rec.recommend_for_talk(
-                talk_id=seed_talk_id,
+            raw_recs = self.hybrid_rec.recommend(
+                seed_talk_id=seed_talk_id,
+                user_id=user_id,
                 top_k=top_k,
                 filter_tags=filter_tags,
-                exclude_talk_ids=exclude_talk_ids,
+                disliked_talk_ids=list(exclude_talk_ids) if exclude_talk_ids else None,
                 apply_mmr=apply_mmr,
+                collaborative_weight=collaborative_weight,
             )
 
         return [self._format_result(r) for r in raw_recs]
@@ -284,6 +348,8 @@ class RecommenderService:
         method: str = "hybrid",
         top_k: int = 10,
         apply_mmr: bool = True,
+        user_id: Optional[str] = None,
+        collaborative_weight: Optional[float] = None,
     ) -> List[Dict[str, Any]]:
         """
         Generate personalized recommendations using user interests, query text, or liked talks.
@@ -293,6 +359,33 @@ class RecommenderService:
 
         top_k = max(1, min(20, int(top_k)))
         method = method.lower().strip()
+
+        # Pure Collaborative Filtering route
+        if method in ("collaborative", "cf"):
+            if self.collaborative_rec is None or not self.collaborative_rec.is_fitted:
+                self.sync_collaborative_from_db(save_artifact=False)
+            if user_id and not self.collaborative_rec.is_cold_user(user_id):
+                raw_recs = self.collaborative_rec.recommend_for_user(
+                    user_id=user_id,
+                    top_k=top_k,
+                    filter_tags=None,
+                    exclude_talk_ids=set(disliked_talk_ids or []),
+                )
+                return [self._format_result(r) for r in raw_recs]
+            elif liked_talk_ids:
+                return self.recommend_for_talk(
+                    seed_talk_id=liked_talk_ids[0],
+                    method="collaborative",
+                    top_k=top_k,
+                    apply_mmr=apply_mmr,
+                    exclude_talk_ids=set(disliked_talk_ids or []),
+                )
+            else:
+                raw_recs = self.collaborative_rec._popular_fallback(
+                    top_k=top_k,
+                    exclude_ids=set(disliked_talk_ids or []),
+                )
+                return [self._format_result(r) for r in raw_recs]
 
         # If pure free text query with TF-IDF or Semantic specified and no liked profile
         if query_text and not liked_talk_ids and not user_interests:
@@ -310,22 +403,25 @@ class RecommenderService:
                 return [self._format_result(r) for r in raw_recs]
 
         # Use Hybrid Recommender for multi-signal fusion
-        w_tfidf = 0.5
-        w_semantic = 0.5
+        w_tfidf = 0.40
+        w_semantic = 0.40
+        w_cf = collaborative_weight if collaborative_weight is not None else 0.20
         if method == "tfidf":
-            w_tfidf, w_semantic = 1.0, 0.0
+            w_tfidf, w_semantic, w_cf = 1.0, 0.0, 0.0
         elif method == "semantic":
-            w_tfidf, w_semantic = 0.0, 1.0
+            w_tfidf, w_semantic, w_cf = 0.0, 1.0, 0.0
 
         raw_recs = self.hybrid_rec.recommend(
             liked_talk_ids=liked_talk_ids,
             disliked_talk_ids=disliked_talk_ids,
             user_interests=user_interests,
             query_text=query_text,
+            user_id=user_id,
             top_k=top_k,
             apply_mmr=apply_mmr,
             tfidf_weight=w_tfidf,
             semantic_weight=w_semantic,
+            collaborative_weight=w_cf,
         )
 
         return [self._format_result(r) for r in raw_recs]

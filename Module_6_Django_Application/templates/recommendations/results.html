@@ -131,20 +131,27 @@
               {{ rec.description }}
             </p>
 
-            <!-- Explanation & Dual Score Breakdown Box -->
+            <!-- Explanation & Multi-Signal Score Breakdown Box -->
             <div class="explanation-box">
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
                 <span class="explanation-title"><i class="bi bi-lightbulb-fill text-warning me-1"></i>Recommendation Rationale:</span>
-                {% if rec.explanation.tfidf_score and rec.explanation.semantic_score %}
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-1">
+                  {% if rec.explanation.tfidf_score is not None %}
                   <span class="badge bg-white text-secondary border px-2 py-1" title="Lexical TF-IDF keyword overlap">
                     TF-IDF: <strong>{{ rec.explanation.tfidf_score }}</strong>
                   </span>
+                  {% endif %}
+                  {% if rec.explanation.semantic_score is not None %}
                   <span class="badge bg-white text-primary border px-2 py-1" title="Sentence-BERT 384d semantic similarity">
                     S-BERT: <strong>{{ rec.explanation.semantic_score }}</strong>
                   </span>
+                  {% endif %}
+                  {% if rec.explanation.collaborative_score is not None %}
+                  <span class="badge bg-white text-success border px-2 py-1" title="Collaborative filtering preference strength">
+                    CF: <strong>{{ rec.explanation.collaborative_score }}</strong>
+                  </span>
+                  {% endif %}
                 </div>
-                {% endif %}
               </div>
               <div class="small text-muted">{{ rec.explanation.rationale }}</div>
               {% if rec.explanation.shared_tags %}
@@ -180,10 +187,13 @@
               </div>
             </div>
 
-            <!-- Navigation Links -->
+            <!-- Navigation & Evaluation Links -->
             <div class="d-flex flex-column gap-2 mt-auto">
               <a href="{% url 'talks:detail' rec.talk_id %}" class="btn btn-sm btn-dark w-100">
                 <i class="bi bi-info-circle me-1"></i> View Details
+              </a>
+              <a href="{% url 'recommendations:evaluate' %}?talk_id={{ rec.talk_id }}&query_talk_id={{ seed_talk.talk_id|default:'' }}&query_text={{ query_text|urlencode }}&method={{ method }}&rank={{ forloop.counter }}" class="btn btn-sm btn-outline-success w-100" title="Provide scientific human evaluation rating">
+                <i class="bi bi-clipboard-check me-1"></i> Evaluate Quality
               </a>
               {% if rec.url %}
               <a href="{{ rec.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger w-100">
@@ -235,25 +245,27 @@
 </div>
 
 <script>
-// Submit recommendation feedback via AJAX
+// Submit recommendation interaction via AJAX
 function submitFeedback(talkId, feedbackType, btnElement) {
   const container = document.getElementById('fbGroup-' + talkId);
-  const formData = new FormData();
-  formData.append('talk_id', talkId);
-  formData.append('feedback_type', feedbackType);
+  const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
 
-  // Send to API feedback endpoint
-  fetch('/api/feedback/', {
+  fetch('/api/interactions/record/', {
     method: 'POST',
-    body: formData,
+    body: JSON.stringify({
+      talk_id: talkId,
+      interaction_type: feedbackType,
+      recommendation_source: '{{ method|default:"hybrid" }}'
+    }),
     headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrftoken,
       'X-Requested-With': 'XMLHttpRequest'
     }
   })
   .then(res => res.json())
   .then(data => {
-    if (data.status === 'success') {
-      // Clear previous active classes in this button group
+    if (data.status === 'ok') {
       container.querySelectorAll('.feedback-action-btn').forEach(b => {
         b.classList.remove('active-like', 'active-dislike');
       });

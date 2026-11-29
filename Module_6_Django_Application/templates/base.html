@@ -49,6 +49,16 @@
             </a>
           </li>
           <li class="nav-item">
+            <a class="nav-link {% if request.resolver_match.url_name == 'learning_dashboard' or request.resolver_match.url_name == 'path_detail' %}active{% endif %}" href="{% url 'talks:learning_dashboard' %}">
+              <i class="bi bi-journal-bookmark me-1 text-primary"></i> Learning Paths
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.resolver_match.url_name == 'evaluation_dashboard' or request.resolver_match.url_name == 'evaluate' %}active{% endif %}" href="{% url 'recommendations:evaluation_dashboard' %}">
+              <i class="bi bi-clipboard-check me-1 text-success"></i> Human Evaluation
+            </a>
+          </li>
+          <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'talks:about' %}">
               <i class="bi bi-info-circle me-1"></i> About System
             </a>

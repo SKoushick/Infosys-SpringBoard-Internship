@@ -176,9 +176,10 @@ class RecommenderConfig:
     # Diversity: MMR lambda parameter (1.0 = pure relevance, 0.0 = pure diversity)
     mmr_lambda: float = 0.7
 
-    # Hybrid weights between TF-IDF and semantic similarity
-    tfidf_weight: float = 0.5
-    semantic_weight: float = 0.5
+    # Hybrid weights between TF-IDF, semantic similarity, and collaborative filtering
+    tfidf_weight: float = 0.40
+    semantic_weight: float = 0.40
+    collaborative_weight: float = 0.20
 
     # Sentence transformer model for semantic embeddings
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
@@ -200,8 +201,10 @@ class RecommenderConfig:
             raise ValueError(f"tfidf_weight must be non-negative, got {self.tfidf_weight}")
         if not isinstance(self.semantic_weight, (int, float)) or float(self.semantic_weight) < 0.0:
             raise ValueError(f"semantic_weight must be non-negative, got {self.semantic_weight}")
-        if float(self.tfidf_weight) + float(self.semantic_weight) <= 0.0:
-            raise ValueError("Sum of tfidf_weight and semantic_weight must be strictly positive.")
+        if not isinstance(self.collaborative_weight, (int, float)) or float(self.collaborative_weight) < 0.0:
+            raise ValueError(f"collaborative_weight must be non-negative, got {self.collaborative_weight}")
+        if float(self.tfidf_weight) + float(self.semantic_weight) + float(self.collaborative_weight) <= 0.0:
+            raise ValueError("Sum of recommendation weights must be strictly positive.")
         if not isinstance(self.embedding_max_seq_length, int) or self.embedding_max_seq_length <= 0:
             raise ValueError(f"embedding_max_seq_length must be a positive integer, got {self.embedding_max_seq_length}")
         self.field_weights.validate()
@@ -216,6 +219,7 @@ class RecommenderConfig:
             "mmr_lambda": self.mmr_lambda,
             "tfidf_weight": self.tfidf_weight,
             "semantic_weight": self.semantic_weight,
+            "collaborative_weight": self.collaborative_weight,
             "embedding_model_name": self.embedding_model_name,
             "embedding_max_seq_length": self.embedding_max_seq_length,
             "field_weights": self.field_weights.to_dict(),
@@ -252,8 +256,9 @@ class RecommenderConfig:
         cfg = cls(
             top_k=d.get("top_k", 10),
             mmr_lambda=d.get("mmr_lambda", 0.7),
-            tfidf_weight=d.get("tfidf_weight", 0.5),
-            semantic_weight=d.get("semantic_weight", 0.5),
+            tfidf_weight=d.get("tfidf_weight", 0.40),
+            semantic_weight=d.get("semantic_weight", 0.40),
+            collaborative_weight=d.get("collaborative_weight", 0.20),
             embedding_model_name=d.get("embedding_model_name", cls.embedding_model_name),
             embedding_max_seq_length=d.get("embedding_max_seq_length", 256),
             field_weights=fw,
