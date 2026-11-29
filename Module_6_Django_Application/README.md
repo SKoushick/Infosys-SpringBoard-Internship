@@ -55,9 +55,19 @@ Module_6_Django_Application/
 
 ---
 
-## 3. The 6 Application Interfaces
+## 3. The 8 Application Interfaces
 
 | Page | URL Path | Key Capabilities |
+| :--- | :--- | :--- |
+| **Home Dashboard** | `/` | Hero section, dynamic metrics ribbon, quick seed recommendation launcher, top trending topics. |
+| **Catalog Explorer** | `/explore/` | Paginated catalog browsing (2,550 talks), multi-attribute keyword search, sort by views/date/duration. |
+| **Talk Detail Page** | `/talks/<id>/` | Full talk metadata, transcript viewer, interaction widgets (like/dislike, 5-star rating, mark watched), companion talks. |
+| **Recommendation Studio**| `/recommendations/` | Multi-model algorithm selector (Hybrid, Collaborative, Semantic, Lexical), MMR diversity slider, live results with explanation badges. |
+| **Saved Library** | `/saved/` | Session and account-backed saved talks, custom collections, reading lists. |
+| **Learning Pathways** | `/learning/` | Pedagogical progression roadmap (<0.35 Foundational, 0.35–0.48 Intermediate, ≥0.48 Specialized), next-best talk recommendations, dwell time telemetry. |
+| **Human Evaluation Form**| `/recommendations/evaluate/`| Participant-facing 4-dimension rating rubric (Relevance 0-3, Usefulness 1-5, Novelty 1-5, Willingness-to-Watch binary) with duplicate prevention. |
+| **Evaluation Dashboard** | `/recommendations/evaluation-dashboard/` | Side-by-side offline companion benchmark metrics (NDCG@5 = 0.9847–0.9969) vs. real-time live human evaluation statistics. |
+| **Administrative Console**| `/admin/` | Secure Django admin for monitoring users, interactions, goals, paths, progress events, and evaluations. |
 | :--- | :--- | :--- |
 | **1. Home Dashboard** | `/` | Hero banner, global search bar, popular topic pills, featured high-impact talks, live metrics, tech stack breakdown. |
 | **2. Explore Catalog** | `/explore/` | Full-catalog browsing (2,550 talks), multi-parameter search (keyword, topic tag, speaker), pagination, one-click bookmarking. |
@@ -126,9 +136,9 @@ cd Module_6_Django_Application
 **Expected Output:**
 ```
 Creating test database for alias 'default'...
-.........
+..............................................................
 ----------------------------------------------------------------------
-Ran 9 tests in 24.853s
+Ran 62 tests in 149.924s
 
 OK
 Destroying test database for alias 'default'...

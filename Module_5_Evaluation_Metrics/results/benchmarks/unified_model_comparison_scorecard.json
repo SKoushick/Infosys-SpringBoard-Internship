@@ -1,6 +1,6 @@
 {
   "evaluation_metadata": {
-    "timestamp": "2026-11-17T19:09:28.692020",
+    "timestamp": "2026-11-29T22:44:01.368711",
     "project_name": "Personalized TED Talks Recommendation System - Module 5 Evaluation Metrics",
     "version": "1.1.0",
     "random_seed": 42,
@@ -227,9 +227,9 @@
         "GiniExposureIndex": 0.6063
       },
       "performance_and_integrity": {
-        "MeanLatencyMs": 28.96,
-        "MedianLatencyMs": 28.06,
-        "P95LatencyMs": 39.02,
+        "MeanLatencyMs": 68.84,
+        "MedianLatencyMs": 57.99,
+        "P95LatencyMs": 107.84,
         "IntegrityCleanRate": 1.0
       }
     },
@@ -370,9 +370,9 @@
         "GiniExposureIndex": 0.6377
       },
       "performance_and_integrity": {
-        "MeanLatencyMs": 23.64,
-        "MedianLatencyMs": 21.33,
-        "P95LatencyMs": 40.69,
+        "MeanLatencyMs": 42.37,
+        "MedianLatencyMs": 38.78,
+        "P95LatencyMs": 67.67,
         "IntegrityCleanRate": 1.0
       }
     },
@@ -513,9 +513,9 @@
         "GiniExposureIndex": 0.6206
       },
       "performance_and_integrity": {
-        "MeanLatencyMs": 34.83,
-        "MedianLatencyMs": 32.92,
-        "P95LatencyMs": 48.61,
+        "MeanLatencyMs": 51.38,
+        "MedianLatencyMs": 47.87,
+        "P95LatencyMs": 71.85,
         "IntegrityCleanRate": 1.0
       }
     },
@@ -656,9 +656,9 @@
         "GiniExposureIndex": 0.58
       },
       "performance_and_integrity": {
-        "MeanLatencyMs": 51.2,
-        "MedianLatencyMs": 50.06,
-        "P95LatencyMs": 61.34,
+        "MeanLatencyMs": 76.51,
+        "MedianLatencyMs": 72.17,
+        "P95LatencyMs": 109.03,
         "IntegrityCleanRate": 1.0
       }
     }
