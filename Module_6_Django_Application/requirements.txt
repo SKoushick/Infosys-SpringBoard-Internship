@@ -1,10 +1,15 @@
 # Module 6: TEDMind Django Frontend Requirements
 # Personalized TED Talks Recommendation System (Infosys Springboard Internship 7.0)
 
-# Web Framework
+# Web Framework & Production Serving
 Django>=5.0.0,<6.0.0
 asgiref>=3.8.0
 sqlparse>=0.5.0
+gunicorn>=21.2.0
+whitenoise>=6.6.0
+dj-database-url>=2.1.0
+psycopg2-binary>=2.9.9
+requests>=2.31.0
 
 # Machine Learning & Numerical Backend (Inherited from Modules 1-5)
 numpy>=1.24.0

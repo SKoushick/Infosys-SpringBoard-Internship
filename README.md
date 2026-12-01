@@ -3,7 +3,7 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Django](https://img.shields.io/badge/django-5.2-green.svg)](https://www.djangoproject.com/)
-[![Testing](https://img.shields.io/badge/tests-142%20passed-success.svg)](TESTING.md)
+[![Testing](https://img.shields.io/badge/tests-170%20passed-success.svg)](TESTING.md)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Sentence--Transformers](https://img.shields.io/badge/Sentence--Transformers-all--MiniLM--L6--v2-blueviolet.svg)](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
 
@@ -42,10 +42,14 @@
 # 2. Set Python paths
 $env:PYTHONPATH = "src;Module_6_Django_Application;Module_6_Django_Application/apps"
 
-# 3. Apply database migrations
+# 3. Prepare & verify reproducible ML artifacts (first-time setup or clean clone)
+python scripts/prepare_artifacts.py
+python scripts/verify_artifacts.py
+
+# 4. Apply database migrations
 python Module_6_Django_Application/manage.py migrate
 
-# 4. Start local development server
+# 5. Start local development server
 python Module_6_Django_Application/manage.py runserver 127.0.0.1:8000
 ```
 
@@ -54,29 +58,32 @@ Open your browser at: 👉 **`http://127.0.0.1:8000/`**
 ### Containerized Deployment (Docker Compose)
 
 ```bash
-docker-compose up -d --build
-docker-compose exec web python Module_6_Django_Application/manage.py migrate
-docker-compose exec web python Module_6_Django_Application/manage.py collectstatic --noinput
+export DJANGO_SECRET_KEY="replace-with-strong-random-key"
+export POSTGRES_PASSWORD="replace-with-strong-db-password"
+docker compose up -d --build
 ```
 
 ---
 
-## 4. Automated Testing Suite (142/142 Passing)
+## 4. Automated Testing Suite (170/170 Passing)
 
-TEDMind enforces rigorous quality assurance across all recommendation algorithms, evaluation metrics, and web workflows:
+TEDMind enforces quality assurance across recommendation algorithms, artifact reproducibility, security hardening, evaluation metrics, and web workflows:
 
 | Test Suite | File Location | Tests | Status |
 | :--- | :--- | :---: | :---: |
 | **Web Application Views & UI** | `Module_6_Django_Application/tests/test_views.py` | 9 | **PASS** |
 | **Accounts & Personalization** | `Module_6_Django_Application/tests/test_accounts.py` | 7 | **PASS** |
 | **User Interactions & Human Eval Views** | `Module_6_Django_Application/tests/test_interactions.py` | 6 | **PASS** |
+| **Catalog Search & Tag Filtering** | `Module_6_Django_Application/tests/test_search.py` | 13 | **PASS** |
+| **UI Integration & Media Player** | `Module_6_Django_Application/tests/test_ui_integration.py` | 5 | **PASS** |
 | **REST API Endpoints** | `Module_6_Django_Application/tests/test_api.py` | 10 | **PASS** |
 | **Learning Path & Heartbeat Services** | `Module_6_Django_Application/tests/test_learning_services.py` | 20 | **PASS** |
 | **Learning Admin Safeguards & Merging** | `Module_6_Django_Application/tests/test_learning_admin.py` | 7 | **PASS** |
 | **Module 8 E2E Lifecycle & Security** | `Module_6_Django_Application/tests/test_module8_e2e_verification.py` | 3 | **PASS** |
-| **Core ML, Collaborative & Learning Engine** | `tests/test_ted_recommender.py`, `tests/test_learning.py`, `tests/test_collaborative.py` | 45 | **PASS** |
+| **Audit Security, Signals & Completion Fixes** | `Module_6_Django_Application/tests/test_security_and_fixes.py` | 8 | **PASS** |
+| **Core ML, Collaborative, Learning & Artifact Prep** | `tests/test_ted_recommender.py`, `tests/test_learning.py`, `tests/test_collaborative.py`, `tests/test_artifact_reproducibility.py` | 47 | **PASS** |
 | **Module 5 Benchmark & Human Evaluation** | `Module_5_Evaluation_Metrics/tests/test_*.py` | 35 | **PASS** |
-| **Total Test Suite** | — | **142 Tests** | **100% PASS** |
+| **Total Test Suite** | — | **170 Tests** | **100% PASS** |
 
 To run the complete web suite:
 ```powershell
@@ -98,7 +105,7 @@ Evaluated across 100 deterministic evaluation queries under identical conditions
 | **Hybrid Multi-Signal (No MMR)** | **0.0076** | **0.0035** | 0.0040 | 0.0073 | 0.5763 | 50.59% | 34.83 ms |
 | **Hybrid Multi-Signal + MMR** | 0.0074 | 0.0033 | 0.0040 | 0.0073 | **0.6953 (+20.6%)** | **54.16%** | 51.20 ms |
 
-*Note: Benchmarks were evaluated against the editorial companion talk proxy ground truth (`related_talks`). Qualitative human relevance evaluation is pending (0/200 human grades assigned).*
+*Note: Offline benchmarks were evaluated against the editorial companion talk proxy ground truth (`related_talks`). The reconciled CSV/JSON human evaluation report (`Module_5_Evaluation_Metrics/results/reports/human_evaluation_report.json` & `human_evaluation_status.json`) reflects 200/200 graded records across 10 sample queries reviewed by a single internal evaluator (`expert_evaluator_1`); independent multi-rater participant validation continues to be collected through the live Evaluation Dashboard.*
 
 ---
 

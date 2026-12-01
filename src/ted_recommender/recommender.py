@@ -272,6 +272,7 @@ class ContentBasedRecommender(BaseRecommender):
         filter_tags: Optional[List[str]] = None,
         exclude_talk_ids: Optional[Set[int]] = None,
         apply_mmr: bool = False,
+        mmr_lambda: Optional[float] = None,
     ) -> List[RecommendationResult]:
         """Generate recommendations for a given seed talk."""
         k = top_k or self.config.top_k
@@ -317,6 +318,7 @@ class ContentBasedRecommender(BaseRecommender):
         cand_scores_arr = np.array(candidate_scores)
 
         if apply_mmr and len(cand_indices_arr) > k:
+            lam = self.config.mmr_lambda if mmr_lambda is None else float(np.clip(mmr_lambda, 0.0, 1.0))
             # Memory-efficient sparse MMR without catalog densification
             ranked_indices = maximal_marginal_relevance(
                 query_vector=seed_vec,
@@ -324,7 +326,7 @@ class ContentBasedRecommender(BaseRecommender):
                 candidate_features=self.tfidf_matrix,
                 relevance_scores=cand_scores_arr,
                 top_k=k,
-                mmr_lambda=self.config.mmr_lambda,
+                mmr_lambda=lam,
             )
         else:
             top_ranked_pos = np.argsort(-cand_scores_arr)[:k]
@@ -432,6 +434,7 @@ class SemanticRecommender(BaseRecommender):
         filter_tags: Optional[List[str]] = None,
         exclude_talk_ids: Optional[Set[int]] = None,
         apply_mmr: bool = False,
+        mmr_lambda: Optional[float] = None,
     ) -> List[RecommendationResult]:
         k = top_k or self.config.top_k
         if talk_id not in self.id_to_idx:
@@ -470,13 +473,14 @@ class SemanticRecommender(BaseRecommender):
         cand_scores_arr = np.array(candidate_scores)
 
         if apply_mmr and len(cand_indices_arr) > k:
+            lam = self.config.mmr_lambda if mmr_lambda is None else float(np.clip(mmr_lambda, 0.0, 1.0))
             ranked_indices = maximal_marginal_relevance(
                 query_vector=seed_vec,
                 candidate_indices=cand_indices_arr,
                 candidate_features=self.embedding_matrix,
                 relevance_scores=cand_scores_arr,
                 top_k=k,
-                mmr_lambda=self.config.mmr_lambda,
+                mmr_lambda=lam,
             )
         else:
             top_ranked_pos = np.argsort(-cand_scores_arr)[:k]
@@ -593,6 +597,7 @@ class HybridRecommender(BaseRecommender):
         filter_tags: Optional[List[str]] = None,
         exclude_talk_ids: Optional[Set[int]] = None,
         apply_mmr: bool = True,
+        mmr_lambda: Optional[float] = None,
         tfidf_weight: Optional[float] = None,
         semantic_weight: Optional[float] = None,
         collaborative_weight: Optional[float] = None,
@@ -609,6 +614,7 @@ class HybridRecommender(BaseRecommender):
             filter_tags=filter_tags,
             disliked_talk_ids=list(exclude_talk_ids) if exclude_talk_ids else None,
             apply_mmr=apply_mmr,
+            mmr_lambda=mmr_lambda,
             tfidf_weight=tfidf_weight,
             semantic_weight=semantic_weight,
             collaborative_weight=collaborative_weight,
@@ -625,6 +631,7 @@ class HybridRecommender(BaseRecommender):
         top_k: Optional[int] = None,
         filter_tags: Optional[List[str]] = None,
         apply_mmr: bool = True,
+        mmr_lambda: Optional[float] = None,
         tfidf_weight: Optional[float] = None,
         semantic_weight: Optional[float] = None,
         collaborative_weight: Optional[float] = None,
@@ -791,13 +798,14 @@ class HybridRecommender(BaseRecommender):
                     else self.pipeline.combined_tfidf_matrix[0]
                 )
 
+            lam = self.config.mmr_lambda if mmr_lambda is None else float(np.clip(mmr_lambda, 0.0, 1.0))
             ranked_indices = maximal_marginal_relevance(
                 query_vector=query_vec,
                 candidate_indices=cand_indices_arr,
                 candidate_features=cand_feats,
                 relevance_scores=cand_scores_arr,
                 top_k=k,
-                mmr_lambda=self.config.mmr_lambda,
+                mmr_lambda=lam,
             )
         else:
             top_pos = np.argsort(-cand_scores_arr)[:k]

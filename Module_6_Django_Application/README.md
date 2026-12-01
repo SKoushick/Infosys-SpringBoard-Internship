@@ -68,13 +68,6 @@ Module_6_Django_Application/
 | **Human Evaluation Form**| `/recommendations/evaluate/`| Participant-facing 4-dimension rating rubric (Relevance 0-3, Usefulness 1-5, Novelty 1-5, Willingness-to-Watch binary) with duplicate prevention. |
 | **Evaluation Dashboard** | `/recommendations/evaluation-dashboard/` | Side-by-side offline companion benchmark metrics (NDCG@5 = 0.9847–0.9969) vs. real-time live human evaluation statistics. |
 | **Administrative Console**| `/admin/` | Secure Django admin for monitoring users, interactions, goals, paths, progress events, and evaluations. |
-| :--- | :--- | :--- |
-| **1. Home Dashboard** | `/` | Hero banner, global search bar, popular topic pills, featured high-impact talks, live metrics, tech stack breakdown. |
-| **2. Explore Catalog** | `/explore/` | Full-catalog browsing (2,550 talks), multi-parameter search (keyword, topic tag, speaker), pagination, one-click bookmarking. |
-| **3. Recommendation Hub** | `/recommend/` | Triple input modalities: (A) Seed talk autocomplete, (B) Multi-topic tag pills, (C) Free-text intent prompt; model selector (Hybrid, Semantic, TF-IDF), Top-K selector, MMR diversity toggle. |
-| **4. Recommendation Results** | `/recommend/results/` | Ranked candidate cards, match percentage badges, rationale explanations, shared tags, external links to TED.com, and quick-tuning parameters bar. |
-| **5. Talk Details** | `/talks/<talk_id>/` | Comprehensive presentation metadata, duration, view count, clickable topic pills, direct TED link, and 3 instantly computed companion talks. |
-| **6. Project & Evaluation** | `/about/` | Problem statement, mathematical pipeline documentation, verified Module 5 evaluation scorecard, and research integrity disclosure. |
 
 ---
 
@@ -126,7 +119,7 @@ Once running, open your web browser at:
 
 ## 5. Running Automated Tests
 
-The application includes 9 automated Django view and integration test cases covering routing, search filtering, recommendation inference, and session bookmarking.
+The application includes 88 automated Django view, search, API, learning, UI, and security test cases covering routing, search filtering, recommendation inference, CSRF enforcement, learning path completion, and deployment guards.
 
 ```powershell
 cd Module_6_Django_Application
@@ -136,9 +129,7 @@ cd Module_6_Django_Application
 **Expected Output:**
 ```
 Creating test database for alias 'default'...
-..............................................................
-----------------------------------------------------------------------
-Ran 62 tests in 149.924s
+Ran 88 tests
 
 OK
 Destroying test database for alias 'default'...
@@ -161,15 +152,15 @@ When presenting this demo to your mentor:
    - Open Sir Ken Robinson's talk (*Do schools kill creativity?*).
    - Show the total views (47M+), tags, external watch link on TED.com, and the 3 automatically suggested companion talks at the bottom.
    - Click "Recommend Similar Talks" to pass the talk into the recommendation engine.
-4. **Step 4: Execute Multi-Signal Hybrid Recommendation (`/recommend/`)**
+4. **Step 4: Execute Multi-Signal Hybrid Recommendation (`/recommendations/`)**
    - Show the three input methods:
      - Method A: Seed talk (e.g., Talk #1).
      - Method B: Select 2–3 topic tags (e.g., `technology`, `education`, `creativity`).
      - Method C: Type a natural query (e.g., `"how can technology transform classrooms and human thinking"`).
    - Select **Multi-Signal Hybrid (TF-IDF + Semantic)**.
-   - Keep **MMR Diversity Reranking** toggled ON to demonstrate redundancy reduction.
+   - Keep **MMR Diversity Reranking** toggled ON (or adjust $\lambda$) to demonstrate redundancy reduction.
    - Click **Generate Recommendations**.
-5. **Step 5: Inspect Recommendations & Explainability (`/recommend/results/`)**
+5. **Step 5: Inspect Recommendations & Explainability (`/recommendations/results/`)**
    - Observe the sub-100ms inference time displayed in the results badge.
    - Point out the Match Percentage (e.g., 88% Match), shared topic badges, and the **Recommendation Rationale** box explaining *why* the talk was selected.
    - Use the **Quick Tuning Bar** at the top to switch between Hybrid, Semantic, and TF-IDF models on the fly to show how ranking positions adapt.

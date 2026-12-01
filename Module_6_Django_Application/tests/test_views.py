@@ -110,14 +110,19 @@ class TEDMindViewTests(TestCase):
         self.assertEqual(response.url, reverse("recommendations:form"))
 
     def test_toggle_save_talk(self):
-        """Verify saving/bookmarking a talk in session works."""
+        """Verify saving/bookmarking a talk requires CSRF-safe POST and rejects GET."""
         url = reverse("talks:toggle_save", kwargs={"talk_id": 1})
-        response = self.client.get(url)
+
+        # GET must be rejected (405 Method Not Allowed)
+        get_resp = self.client.get(url)
+        self.assertEqual(get_resp.status_code, 405)
+
+        response = self.client.post(url)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(SavedTalk.objects.filter(talk_id=1).count(), 1)
 
         # Toggle again should remove
-        response_remove = self.client.get(url)
+        response_remove = self.client.post(url)
         self.assertEqual(response_remove.status_code, 302)
         self.assertEqual(SavedTalk.objects.filter(talk_id=1).count(), 0)
 

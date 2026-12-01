@@ -333,6 +333,50 @@ def get_content_for_vectorisation(
     return " ".join(parts)
 
 
+def build_feature_dataframe(df_source: pd.DataFrame) -> pd.DataFrame:
+    """
+    Build the standardized feature-engineered DataFrame from raw/clean/preprocessed TED data.
+    Preserves exact row ordering and talk_id identity without dropping talks missing transcripts.
+    """
+    df = df_source.copy()
+    if "talk_id" not in df.columns:
+        df["talk_id"] = np.arange(1, len(df) + 1)
+    df["talk_id"] = df["talk_id"].astype(int)
+
+    for col in ("title", "main_speaker", "description", "tags", "url", "event", "speaker_occupation"):
+        if col not in df.columns:
+            df[col] = ""
+        df[col] = df[col].fillna("").astype(str)
+
+    if "transcript" not in df.columns:
+        df["transcript"] = ""
+    df["transcript"] = df["transcript"].fillna("").astype(str)
+
+    for num_col in ("views", "duration", "comments"):
+        if num_col not in df.columns:
+            df[num_col] = 0
+        df[num_col] = pd.to_numeric(df[num_col], errors="coerce").fillna(0)
+
+    if "duration_minutes" not in df.columns:
+        df["duration_minutes"] = (df["duration"] / 60.0).round(2)
+
+    if "published_year" not in df.columns:
+        if "published_date" in df.columns:
+            dt = pd.to_datetime(df["published_date"], unit="s", errors="coerce")
+            df["published_year"] = dt.dt.year.fillna(0).astype(int)
+        else:
+            df["published_year"] = 0
+
+    df["title_processed"] = df["title"].map(clean_text_aggressive)
+    df["description_processed"] = df["description"].map(clean_text_aggressive)
+    df["tags_processed"] = df["tags"].map(lambda x: tags_to_text(parse_tags(x)))
+    df["transcript_processed"] = df["transcript"].map(clean_text_aggressive)
+    df["transcript_clean"] = df["transcript"].map(clean_text_light)
+    df["has_transcript"] = df["transcript"].str.strip().str.len() > 20
+    df["combined_text"] = df.apply(lambda r: get_content_for_vectorisation(r, use_fallback=True), axis=1)
+    return df
+
+
 # Needed for normalise_unicode
 try:
     from unicodedata import normalize as unicodedata_normalize

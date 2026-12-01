@@ -37,7 +37,7 @@
   <nav class="nav flex-column">
     <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'saved' or request.resolver_match.url_name == 'collection_detail' %}active{% endif %}" href="{% url 'talks:saved' %}">
       <i class="bi bi-bookmark-heart"></i>
-      <span>Saved Profile</span>
+      <span>Saved Library</span>
       <span {% if is_desktop %}id="savedTalksNavBadge"{% endif %} class="tm-sidebar-badge saved-talks-nav-badge" style="{% if not saved_talks_count %}display: none;{% endif %}">
         {{ saved_talks_count }}
       </span>
@@ -55,18 +55,23 @@
   </nav>
 
   <!-- Subtle Engine Status Card -->
-  <div class="tm-sidebar-engine-card mt-4">
-    <div class="d-flex align-items-center justify-content-between mb-1">
-      <span class="small fw-semibold text-white">Hybrid ML Engine</span>
-      <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 rounded-pill" style="font-size: 0.62rem;">Online</span>
+  <div class="tm-sidebar-engine-card mt-3">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <span class="small fw-semibold text-white text-nowrap">ML Engine</span>
+      {% if recommender_initialized %}
+      <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 rounded-pill text-nowrap" style="font-size: 0.62rem;">Artifacts Loaded</span>
+      {% else %}
+      <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25 rounded-pill text-nowrap" style="font-size: 0.62rem;">Artifacts Missing</span>
+      {% endif %}
     </div>
     <div class="text-secondary" style="font-size: 0.72rem; line-height: 1.4;">
-      2,550 TED Talks &bull; TF-IDF + MiniLM-L6-v2 + CF + MMR
+      {{ catalog_count|default:"2,550" }} TED Talks &bull; TF-IDF + MiniLM-L6-v2 + CF + MMR
     </div>
   </div>
 </div>
 
-<!-- Account Footer inside Sidebar -->
+<!-- Account Footer inside Sidebar (shown on mobile drawer or when signed out; desktop uses topbar profile menu) -->
+{% if not request.user.is_authenticated or not is_desktop %}
 <div class="tm-sidebar-footer">
   {% if request.user.is_authenticated %}
     <div class="d-flex align-items-center gap-2 mb-3">
@@ -104,3 +109,4 @@
     </div>
   {% endif %}
 </div>
+{% endif %}

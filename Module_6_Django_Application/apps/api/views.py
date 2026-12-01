@@ -4,6 +4,7 @@ Provides documented JSON endpoints for talks, recommendations, and user interact
 """
 
 import json
+import logging
 import time
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -13,7 +14,6 @@ from django.contrib.auth.decorators import login_required
 from apps.recommendations.services import get_recommender_service
 from apps.talks.models import (
     SavedTalk,
-    UserFeedback,
     RecommendationEvent,
     LearningGoal,
     GoalPath,
@@ -26,13 +26,28 @@ from apps.talks.services import (
     delete_goal_path,
     delete_learning_goal,
     record_talk_heartbeat,
+    mark_talk_completed,
+    record_unified_feedback,
     LearningServiceError,
     GoalPathNotFoundError,
     LearningGoalNotFoundError,
     GoalAccessDeniedError,
     InvalidHeartbeatError,
     HeartbeatConflictError,
+    HeartbeatRateLimitError,
+    InvalidFeedbackError,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_positive_int(value, field_name: str):
+    if isinstance(value, bool):
+        raise ValueError(f"{field_name} must be a positive integer.")
+    parsed = int(value)
+    if parsed < 1:
+        raise ValueError(f"{field_name} must be a positive integer.")
+    return parsed
 
 
 @require_GET
@@ -69,7 +84,7 @@ def api_talks_list(request):
     speaker = request.GET.get("speaker", "").strip()
 
     try:
-        page = int(request.GET.get("page", 1))
+        page = max(1, int(request.GET.get("page", 1)))
         per_page = min(50, max(1, int(request.GET.get("per_page", 12))))
     except (ValueError, TypeError):
         page = 1
@@ -134,7 +149,7 @@ def api_talk_similar(request, talk_id: int):
     return JsonResponse({"seed_talk_id": talk_id, "recommendations": recs})
 
 
-@csrf_exempt
+@csrf_exempt  # Intentional: stateless read-only ML inference JSON endpoint (no cookie/session mutation)
 @require_POST
 def api_generate_recommendations(request):
     """
@@ -144,12 +159,16 @@ def api_generate_recommendations(request):
       "seed_talk_id": 1,
       "query_text": "machine learning robotics",
       "interests": ["technology", "education"],
-      "method": "hybrid" | "tfidf" | "semantic",
+      "method": "hybrid" | "tfidf" | "semantic" | "collaborative",
       "top_k": 5,
-      "apply_mmr": true
+      "apply_mmr": true,
+      "mmr_lambda": 0.70
     }
     """
     service = get_recommender_service()
+    if not service.is_initialized:
+        return JsonResponse({"error": "Recommender engine artifacts are currently unavailable."}, status=503)
+
     try:
         body = json.loads(request.body.decode("utf-8")) if request.body else {}
     except json.JSONDecodeError:
@@ -166,7 +185,7 @@ def api_generate_recommendations(request):
         selected_tags = []
 
     method = str(body.get("method", "hybrid")).lower().strip()
-    if method not in ("tfidf", "semantic", "hybrid"):
+    if method not in ("tfidf", "semantic", "hybrid", "collaborative", "cf"):
         method = "hybrid"
 
     try:
@@ -175,6 +194,10 @@ def api_generate_recommendations(request):
         top_k = 10
 
     apply_mmr = bool(body.get("apply_mmr", True))
+    try:
+        mmr_lambda = max(0.0, min(1.0, float(body.get("mmr_lambda", 0.70))))
+    except (ValueError, TypeError):
+        mmr_lambda = 0.70
 
     if not seed_talk_id and not query_text and not selected_tags:
         return JsonResponse({
@@ -183,9 +206,9 @@ def api_generate_recommendations(request):
 
     t0 = time.perf_counter()
 
-    if seed_talk_id:
+    if seed_talk_id is not None and seed_talk_id != "":
         try:
-            st_id = int(seed_talk_id)
+            st_id = _parse_positive_int(seed_talk_id, "seed_talk_id")
         except (ValueError, TypeError):
             return JsonResponse({"error": "Invalid seed_talk_id"}, status=400)
 
@@ -197,6 +220,9 @@ def api_generate_recommendations(request):
             method=method,
             top_k=top_k,
             apply_mmr=apply_mmr,
+            mmr_lambda=mmr_lambda,
+            user_interests=selected_tags if selected_tags else None,
+            query_text=query_text,
         )
     else:
         recommendations = service.recommend_by_interests(
@@ -205,6 +231,7 @@ def api_generate_recommendations(request):
             method=method,
             top_k=top_k,
             apply_mmr=apply_mmr,
+            mmr_lambda=mmr_lambda,
         )
 
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -214,6 +241,7 @@ def api_generate_recommendations(request):
         "method": method,
         "top_k": top_k,
         "apply_mmr": apply_mmr,
+        "mmr_lambda": round(mmr_lambda, 2),
         "latency_ms": latency_ms,
         "count": len(recommendations),
         "recommendations": recommendations,
@@ -240,7 +268,6 @@ def api_user_me(request):
     })
 
 
-@csrf_exempt
 @require_http_methods(["GET", "POST", "DELETE"])
 def api_user_saved(request, talk_id: int = None):
     """
@@ -267,19 +294,24 @@ def api_user_saved(request, talk_id: int = None):
         except json.JSONDecodeError:
             return JsonResponse({"error": "Malformed JSON payload"}, status=400)
 
-        tid = body.get("talk_id")
-        if not tid:
+        tid_raw = body.get("talk_id")
+        if tid_raw is None or tid_raw == "":
             return JsonResponse({"error": "talk_id required"}, status=400)
 
+        try:
+            tid_int = _parse_positive_int(tid_raw, "talk_id")
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "talk_id must be a positive integer"}, status=400)
+
         service = get_recommender_service()
-        talk = service.get_talk_by_id(int(tid))
+        talk = service.get_talk_by_id(tid_int)
         if not talk:
             return JsonResponse({"error": "Talk not found in catalog"}, status=404)
 
         if user:
             obj, created = SavedTalk.objects.get_or_create(
                 user=user,
-                talk_id=int(tid),
+                talk_id=tid_int,
                 defaults={
                     "title": talk["title"],
                     "speaker": talk["main_speaker"],
@@ -292,7 +324,7 @@ def api_user_saved(request, talk_id: int = None):
                 s_key = request.session.session_key
             obj, created = SavedTalk.objects.get_or_create(
                 session_key=s_key,
-                talk_id=int(tid),
+                talk_id=tid_int,
                 defaults={
                     "title": talk["title"],
                     "speaker": talk["main_speaker"],
@@ -300,7 +332,7 @@ def api_user_saved(request, talk_id: int = None):
                 },
             )
 
-        return JsonResponse({"status": "saved", "talk_id": int(tid), "created": created}, status=201 if created else 200)
+        return JsonResponse({"status": "saved", "talk_id": tid_int, "created": created}, status=201 if created else 200)
 
     elif request.method == "DELETE":
         if not talk_id:
@@ -311,13 +343,12 @@ def api_user_saved(request, talk_id: int = None):
         return JsonResponse({"status": "removed", "talk_id": talk_id, "deleted": deleted_count > 0})
 
 
-@csrf_exempt
 @require_POST
 def api_feedback(request):
     """
     POST /api/feedback/
-    Submit explicit feedback ('like', 'dislike', 'not_interested') for a recommendation.
-    Accepts JSON payload or form-encoded POST.
+    Submit explicit feedback ('like', 'dislike', 'not_interested', etc.) into UserInteraction.
+    Accepts JSON payload or form-encoded POST (CSRF-protected).
     """
     try:
         if request.content_type == "application/json" and request.body:
@@ -325,7 +356,7 @@ def api_feedback(request):
         else:
             body = request.POST
     except Exception:
-        body = request.POST
+        return JsonResponse({"error": "Malformed JSON payload"}, status=400)
 
     talk_id = body.get("talk_id")
     feedback_type = body.get("feedback_type", "like")
@@ -334,30 +365,33 @@ def api_feedback(request):
     if not talk_id:
         return JsonResponse({"error": "talk_id required"}, status=400)
 
-    try:
-        tid = int(talk_id)
-    except (ValueError, TypeError):
-        return JsonResponse({"error": "Invalid talk_id"}, status=400)
-
     user = request.user if request.user.is_authenticated else None
     s_key = request.session.session_key or ""
     if not user and not s_key:
         request.session.create()
         s_key = request.session.session_key
 
-    fb = UserFeedback.objects.create(
-        user=user,
-        session_key=s_key,
-        talk_id=tid,
-        feedback_type=feedback_type,
-        reason=reason,
-    )
+    try:
+        result = record_unified_feedback(
+            user=request.user,
+            session_key=s_key,
+            talk_id=talk_id,
+            feedback_type=feedback_type,
+            reason=reason,
+            recommendation_source="api",
+            trigger_cf_refresh=True,
+        )
+    except InvalidFeedbackError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
     return JsonResponse({
         "status": "success",
-        "feedback_id": fb.id,
-        "talk_id": tid,
-        "feedback_type": feedback_type,
-        "message": "Feedback recorded. Recommender profile updated."
+        "feedback_id": result["interaction"].id,
+        "interaction_id": result["interaction"].id,
+        "talk_id": result["talk_id"],
+        "feedback_type": result["raw_feedback_type"],
+        "interaction_type": result["interaction_type"],
+        "message": "Feedback recorded. Recommender profile updated.",
     }, status=200)
 
 
@@ -365,7 +399,6 @@ def api_feedback(request):
 # Phase 2 — Goal-Oriented Learning Platform Endpoints
 # ==============================================================================
 
-@csrf_exempt
 @require_http_methods(["GET", "POST"])
 def api_learning_goals(request):
     """
@@ -412,15 +445,37 @@ def api_learning_goals(request):
             body = json.loads(request.body)
         else:
             body = request.POST
-    except Exception as exc:
-        return JsonResponse({"error": f"Malformed payload: {exc}"}, status=400)
+    except Exception:
+        return JsonResponse({"error": "Malformed JSON payload"}, status=400)
 
-    title = body.get("title", "").strip()
-    target_topics = body.get("target_topics", [])
-    target_stage = body.get("target_stage", "all")
-    talk_count = int(body.get("talk_count", 6))
+    if not isinstance(body, dict) and not hasattr(body, "get"):
+        return JsonResponse({"error": "Payload must be a JSON object"}, status=400)
+
+    title = str(body.get("title", "")).strip()
+    raw_topics = body.get("target_topics", [])
+    if isinstance(raw_topics, str):
+        target_topics = [t.strip() for t in raw_topics.split(",") if t.strip()]
+    elif isinstance(raw_topics, list):
+        if any(not isinstance(t, str) or not t.strip() for t in raw_topics):
+            return JsonResponse({"error": "target_topics must be a non-empty list of non-empty strings"}, status=400)
+        target_topics = [t.strip() for t in raw_topics]
+    else:
+        return JsonResponse({"error": "target_topics must be a non-empty list of strings"}, status=400)
+
+    target_stage = str(body.get("target_stage", "all")).strip().lower()
+    if target_stage not in ("all", "foundational", "intermediate", "specialized"):
+        return JsonResponse({"error": "target_stage must be one of: all, foundational, intermediate, specialized"}, status=400)
+
+    raw_talk_count = body.get("talk_count", 6)
+    try:
+        talk_count = _parse_positive_int(raw_talk_count, "talk_count")
+        if talk_count > 20:
+            raise ValueError
+    except (ValueError, TypeError):
+        return JsonResponse({"error": "talk_count must be an integer between 1 and 20"}, status=400)
+
     target_date = body.get("target_completion_date", None)
-    desc = body.get("description", "")
+    desc = str(body.get("description", ""))
 
     if not title:
         return JsonResponse({"error": "title is required"}, status=400)
@@ -470,12 +525,11 @@ def api_learning_goals(request):
         }, status=201)
     except LearningServiceError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
-    except Exception as exc:
-        logger.error("Failed to create goal with path: %s", exc, exc_info=True)
-        return JsonResponse({"error": f"Internal server error: {exc}"}, status=500)
+    except Exception:
+        logger.exception("Failed to create goal with path")
+        return JsonResponse({"error": "Internal server error while creating learning goal."}, status=500)
 
 
-@csrf_exempt
 @require_http_methods(["GET", "DELETE"])
 def api_goal_detail(request, goal_id: int):
     """
@@ -520,11 +574,11 @@ def api_goal_detail(request, goal_id: int):
         return JsonResponse({"error": f"Goal #{goal_id} not found"}, status=404)
     except GoalAccessDeniedError:
         return JsonResponse({"error": "Permission denied"}, status=403)
-    except Exception as exc:
-        return JsonResponse({"error": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Failed to delete learning goal %s", goal_id)
+        return JsonResponse({"error": "Internal server error while deleting learning goal."}, status=500)
 
 
-@csrf_exempt
 @require_http_methods(["GET", "DELETE"])
 def api_goal_path_detail(request, path_id: int):
     """
@@ -543,8 +597,9 @@ def api_goal_path_detail(request, path_id: int):
             return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
         except GoalAccessDeniedError:
             return JsonResponse({"error": "Permission denied"}, status=403)
-        except Exception as exc:
-            return JsonResponse({"error": str(exc)}, status=500)
+        except Exception:
+            logger.exception("Failed to retrieve goal path %s", path_id)
+            return JsonResponse({"error": "Internal server error while loading learning path."}, status=500)
 
     # DELETE
     try:
@@ -552,14 +607,15 @@ def api_goal_path_detail(request, path_id: int):
         return JsonResponse({
             "status": "success",
             "message": f"GoalPath #{path_id} safely deleted with zero progress data loss.",
-            "merged_records": stats.get("merged_records", 0),
+            "merged_records": stats.get("merged_records_count", 0),
         })
     except GoalPathNotFoundError:
         return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
     except GoalAccessDeniedError:
         return JsonResponse({"error": "Permission denied"}, status=403)
-    except Exception as exc:
-        return JsonResponse({"error": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Failed to delete goal path %s", path_id)
+        return JsonResponse({"error": "Internal server error while deleting learning path."}, status=500)
 
 
 @require_GET
@@ -587,16 +643,62 @@ def api_path_adaptive_next(request, path_id: int):
         return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
     except GoalAccessDeniedError:
         return JsonResponse({"error": "Permission denied"}, status=403)
-    except Exception as exc:
-        return JsonResponse({"error": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Failed to compute next talk for path %s", path_id)
+        return JsonResponse({"error": "Internal server error while evaluating next talk."}, status=500)
 
 
-@csrf_exempt
+@require_POST
+def api_path_mark_completed(request, path_id: int):
+    """
+    POST /api/learning/paths/<path_id>/complete/
+    Marks a talk inside a GoalPath as completed (100%) and updates path/goal status when finished.
+    """
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    try:
+        if request.content_type == "application/json" and request.body:
+            body = json.loads(request.body)
+        else:
+            body = request.POST
+    except Exception:
+        return JsonResponse({"error": "Malformed JSON payload"}, status=400)
+
+    talk_id_raw = body.get("talk_id")
+    if isinstance(talk_id_raw, str) and talk_id_raw.strip().isdigit():
+        talk_id_raw = int(talk_id_raw.strip())
+
+    try:
+        result = mark_talk_completed(
+            user=request.user,
+            talk_id=talk_id_raw,
+            goal_path_id=path_id,
+        )
+        return JsonResponse({
+            "status": "completed",
+            "talk_id": result["talk_id"],
+            "goal_path_id": result["goal_path_id"],
+            "completion_percent": result["progress"].completion_percent,
+            "path_completed": result["path_completed"],
+            "goal_completed": result["goal_completed"],
+        }, status=200)
+    except GoalPathNotFoundError:
+        return JsonResponse({"error": f"GoalPath #{path_id} not found"}, status=404)
+    except GoalAccessDeniedError:
+        return JsonResponse({"error": "Permission denied"}, status=403)
+    except InvalidHeartbeatError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Failed to mark talk completed on path %s", path_id)
+        return JsonResponse({"error": "Internal server error while completing talk."}, status=500)
+
+
 @require_POST
 def api_learning_heartbeat(request):
     """
     POST /api/learning/heartbeat/
-    Idempotent engagement telemetry endpoint.
+    Idempotent engagement telemetry endpoint (CSRF-protected for session auth).
     Payload:
     {
         "client_event_id": "c13885f8-8bb0-4d57-897b-91f868c67990",
@@ -613,8 +715,8 @@ def api_learning_heartbeat(request):
             body = json.loads(request.body)
         else:
             body = request.POST
-    except Exception as exc:
-        return JsonResponse({"error": f"Malformed payload: {exc}"}, status=400)
+    except Exception:
+        return JsonResponse({"error": "Malformed JSON payload"}, status=400)
 
     client_event_id = body.get("client_event_id")
     talk_id = body.get("talk_id")
@@ -623,9 +725,9 @@ def api_learning_heartbeat(request):
 
     if goal_path_id is not None:
         try:
-            goal_path_id = int(goal_path_id)
+            goal_path_id = _parse_positive_int(goal_path_id, "goal_path_id")
         except (ValueError, TypeError):
-            return JsonResponse({"error": "goal_path_id must be a valid integer if provided"}, status=400)
+            return JsonResponse({"error": "goal_path_id must be a valid positive integer if provided"}, status=400)
 
     try:
         result = record_talk_heartbeat(
@@ -642,10 +744,16 @@ def api_learning_heartbeat(request):
             "dwell_time_seconds": result["progress"].dwell_time_seconds if result["progress"] else 0,
             "talk_status": result["progress"].status if result["progress"] else "in_progress",
         }, status=200)
+    except GoalPathNotFoundError:
+        return JsonResponse({"error": f"GoalPath #{goal_path_id} not found"}, status=404)
+    except GoalAccessDeniedError:
+        return JsonResponse({"error": "Permission denied"}, status=403)
+    except HeartbeatRateLimitError as exc:
+        return JsonResponse({"error": str(exc)}, status=429)
     except (InvalidHeartbeatError, ValueError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     except HeartbeatConflictError as exc:
         return JsonResponse({"error": str(exc)}, status=409)
-    except Exception as exc:
-        logger.error("Heartbeat telemetry failed: %s", exc, exc_info=True)
-        return JsonResponse({"error": f"Telemetry recording failed: {exc}"}, status=500)
+    except Exception:
+        logger.exception("Heartbeat telemetry failed")
+        return JsonResponse({"error": "Internal server error while recording telemetry."}, status=500)

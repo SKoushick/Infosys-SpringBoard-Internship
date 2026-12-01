@@ -21,7 +21,7 @@ import logging
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,7 +38,7 @@ import pandas as pd
 import seaborn as sns
 
 from ted_recommender.config import RecommenderConfig
-from ted_recommender.data import load_dataset
+from ted_recommender.data import load_dataset, compute_dataset_fingerprint
 from ted_recommender.features import FeaturePipeline
 from ted_recommender.recommender import (
     ContentBasedRecommender,
@@ -300,7 +300,8 @@ def main():
     # 2. Load Dataset
     logger.info("[1/7] Loading engineered feature dataset (2550 talks)...")
     df = load_dataset(stage="features")
-    logger.info(f"Loaded {len(df)} talks with columns: {list(df.columns)}")
+    dataset_fingerprint = compute_dataset_fingerprint(df)
+    logger.info(f"Loaded {len(df)} talks (fingerprint: {dataset_fingerprint[:12]}...) with columns: {list(df.columns)}")
 
     # 3. Build & Validate Evaluation Ground Truth
     logger.info("[2/7] Extracting & validating proxy ground-truth evaluation dataset...")
@@ -323,7 +324,7 @@ def main():
     logger.info("[3/7] Loading feature artifacts and initializing recommender models...")
     rec_config = RecommenderConfig.load()
     pipeline = FeaturePipeline(tfidf_config=rec_config.tfidf_config, field_weights=rec_config.field_weights)
-    artifacts_loaded = pipeline.load_artifacts()
+    artifacts_loaded = pipeline.load_artifacts(df=df, require_embeddings=True)
     assert artifacts_loaded, "Failed to load precomputed feature matrices!"
 
     tfidf_rec = ContentBasedRecommender(df, pipeline, rec_config)
@@ -388,7 +389,8 @@ def main():
 
     master_benchmark_payload = {
         "evaluation_metadata": {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "dataset_fingerprint": dataset_fingerprint,
             "project_name": eval_config["project_name"],
             "version": eval_config["version"],
             "random_seed": random_seed,
@@ -430,6 +432,8 @@ def main():
         latency_profiles[m_id] = lp
 
     perf_report = {
+        "dataset_fingerprint": dataset_fingerprint,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "offline_artifact_loading": load_profile,
         "online_query_latency_profiles": latency_profiles,
     }
@@ -443,6 +447,8 @@ def main():
     logger.info("[6/7] Running robustness and edge-case stress harness (12 checks)...")
     robustness_harness = RecommenderRobustnessHarness((tfidf_rec, semantic_rec, hybrid_rec), df)
     robustness_report = robustness_harness.run_all_checks()
+    robustness_report["dataset_fingerprint"] = dataset_fingerprint
+    robustness_report["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
     logger.info(f"Robustness results: {robustness_report['passed_checks']}/{robustness_report['total_checks']} checks passed.")
 
     reports_dir = PROJECT_ROOT / "Module_5_Evaluation_Metrics" / "results" / "reports"
@@ -450,8 +456,8 @@ def main():
     with open(reports_dir / "robustness_report.json", "w", encoding="utf-8") as f:
         json.dump(robustness_report, f, indent=2)
 
-    # 8. Human Relevance Annotation Setup
-    logger.info("[7/7] Generating human relevance annotation template and status...")
+    # 8. Human Relevance Annotation Setup & Reconciled Report
+    logger.info("[7/7] Reconciling human relevance annotations and status...")
     human_harness = HumanRelevanceHarness(df)
     template_path = reports_dir / "human_relevance_annotation_template.csv"
     _ = human_harness.generate_annotation_template(
@@ -465,12 +471,18 @@ def main():
         top_k=5,
         output_csv_path=template_path,
     )
+    annotations_path = reports_dir / "human_relevance_annotations.csv"
+    authoritative_ann_csv = annotations_path if annotations_path.exists() else template_path
     human_status = human_harness.evaluate_annotations(
-        template_path,
+        authoritative_ann_csv,
         k=5,
         threshold=threshold,
     )
+    human_status["dataset_fingerprint"] = dataset_fingerprint
+    human_status["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
     with open(reports_dir / "human_evaluation_status.json", "w", encoding="utf-8") as f:
+        json.dump(human_status, f, indent=2)
+    with open(reports_dir / "human_evaluation_report.json", "w", encoding="utf-8") as f:
         json.dump(human_status, f, indent=2)
 
     # 9. Generate Visualizations

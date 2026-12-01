@@ -9,6 +9,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from apps.accounts.forms import UserRegistrationForm, UserProfileUpdateForm
 from apps.accounts.models import UserProfile
@@ -69,11 +71,19 @@ def register_view(request):
 
 
 def login_view(request):
-    """User account login."""
+    """User account login with strict open-redirect validation."""
     if request.user.is_authenticated:
         return redirect("talks:home")
 
-    next_url = request.GET.get("next") or request.POST.get("next") or "talks:home"
+    raw_next = request.GET.get("next") or request.POST.get("next") or ""
+    if raw_next and url_has_allowed_host_and_scheme(
+        raw_next,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = raw_next
+    else:
+        next_url = "talks:home"
 
     if request.method == "POST":
         form = AuthenticationForm(request, data=request.POST)
@@ -87,14 +97,14 @@ def login_view(request):
     else:
         form = AuthenticationForm(request)
 
-    return render(request, "accounts/login.html", {"form": form, "next": next_url})
+    return render(request, "accounts/login.html", {"form": form, "next": raw_next if next_url != "talks:home" else ""})
 
 
+@require_POST
 def logout_view(request):
-    """User logout view."""
-    if request.method == "POST" or request.GET:
-        logout(request)
-        messages.info(request, "You have been logged out.")
+    """User logout view requiring POST + CSRF."""
+    logout(request)
+    messages.info(request, "You have been logged out.")
     return redirect("talks:home")
 
 

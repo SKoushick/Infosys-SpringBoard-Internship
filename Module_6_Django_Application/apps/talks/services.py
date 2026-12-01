@@ -10,7 +10,8 @@ import time
 import random
 import uuid
 import logging
-from typing import Optional, Dict, Any, Union, Sequence, List
+from datetime import timedelta
+from typing import Optional, Dict, Any, Union, Sequence, List, Set
 
 from django.db import transaction, models, IntegrityError, OperationalError
 from django.utils import timezone
@@ -22,10 +23,34 @@ from .models import (
     GoalPathItem,
     TalkProgress,
     TalkProgressHeartbeatEvent,
+    UserInteraction,
+    UserFeedback,
 )
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
+
+MAX_HEARTBEAT_DWELL_INCREMENT = 300
+HEARTBEAT_BURST_WINDOW_SECONDS = 10
+HEARTBEAT_BURST_MAX_EVENTS = 5
+HEARTBEAT_BURST_MAX_DWELL = 600
+
+
+def _talk_exists_in_catalog(talk_id: int) -> bool:
+    """
+    Verify talk existence when the recommender catalog is initialized.
+    Returns True if the catalog is not loaded yet (e.g., isolated unit-test environments)
+    or if the talk exists in the loaded catalog.
+    """
+    try:
+        from apps.recommendations.services import get_recommender_service
+
+        service = get_recommender_service()
+        if service and service.is_initialized:
+            return service.get_talk_by_id(talk_id) is not None
+    except Exception:
+        return True
+    return True
 
 
 # ==============================================================================
@@ -62,6 +87,16 @@ class HeartbeatConflictError(LearningServiceError):
     pass
 
 
+class HeartbeatRateLimitError(LearningServiceError):
+    """Raised when heartbeat telemetry exceeds burst rate limits."""
+    pass
+
+
+class InvalidFeedbackError(LearningServiceError):
+    """Raised when user feedback/interaction parameters are invalid."""
+    pass
+
+
 # ==============================================================================
 # Helper / Validation Functions
 # ==============================================================================
@@ -77,12 +112,16 @@ def _resolve_user_id(user: Any) -> int:
 
 def validate_dwell_increment(dwell_increment: Any) -> int:
     """
-    Validate that dwell increment is a genuine positive Python integer >= 1.
-    Strictly rejects bool (True/False), float (1.0), numeric strings ("15"), zero, and negative values.
+    Validate that dwell increment is a genuine positive Python integer in [1, MAX_HEARTBEAT_DWELL_INCREMENT].
+    Strictly rejects bool (True/False), float (1.0), numeric strings ("15"), zero, negative values, and oversized spikes.
     """
     if type(dwell_increment) is not int or dwell_increment < 1:
         raise InvalidHeartbeatError(
             f"dwell_increment must be a genuine positive Python integer >= 1, got {dwell_increment!r} ({type(dwell_increment).__name__})"
+        )
+    if dwell_increment > MAX_HEARTBEAT_DWELL_INCREMENT:
+        raise InvalidHeartbeatError(
+            f"dwell_increment ({dwell_increment}s) exceeds maximum allowed per heartbeat ({MAX_HEARTBEAT_DWELL_INCREMENT}s)."
         )
     return dwell_increment
 
@@ -352,10 +391,13 @@ def record_talk_heartbeat(
     valid_inc = validate_dwell_increment(dwell_increment)
     valid_client_id = validate_client_event_id(client_event_id)
 
+    if not _talk_exists_in_catalog(valid_talk_id):
+        raise InvalidHeartbeatError(f"Talk ID {valid_talk_id} does not exist in the catalog.")
+
     for attempt in range(max_retries):
         try:
             with transaction.atomic():
-                # 1. Path ownership validation (if path context is specified)
+                # 1. Path ownership & membership validation (if path context is specified)
                 if goal_path_id is not None:
                     path = GoalPath.objects.select_for_update().filter(id=goal_path_id).first()
                     if path is None:
@@ -365,6 +407,10 @@ def record_talk_heartbeat(
                     if path.goal.user_id != user_id:
                         raise GoalAccessDeniedError(
                             f"GoalPath #{goal_path_id} does not belong to user #{user_id}."
+                        )
+                    if path.items.exists() and not path.items.filter(talk_id=valid_talk_id).exists():
+                        raise InvalidHeartbeatError(
+                            f"Talk ID {valid_talk_id} is not assigned to GoalPath #{goal_path_id}."
                         )
 
                 # 2. Check for existing event with this client_event_id for this user
@@ -397,6 +443,26 @@ def record_talk_heartbeat(
                         raise HeartbeatConflictError(
                             f"Heartbeat client_event_id '{valid_client_id}' already registered with different payload."
                         )
+
+                # 2b. Per-(user, talk) burst throttle check on fresh events
+                window_start = timezone.now() - timedelta(seconds=HEARTBEAT_BURST_WINDOW_SECONDS)
+                recent_agg = TalkProgressHeartbeatEvent.objects.filter(
+                    user_id=user_id,
+                    talk_id=valid_talk_id,
+                    created_at__gte=window_start,
+                ).aggregate(
+                    event_count=models.Count("event_id"),
+                    total_dwell=models.Sum("dwell_increment"),
+                )
+                recent_count = recent_agg.get("event_count") or 0
+                recent_dwell = recent_agg.get("total_dwell") or 0
+                if (
+                    recent_count >= HEARTBEAT_BURST_MAX_EVENTS
+                    or (recent_dwell + valid_inc) > HEARTBEAT_BURST_MAX_DWELL
+                ):
+                    raise HeartbeatRateLimitError(
+                        "Too many heartbeat telemetry updates in a short window. Please wait before sending more."
+                    )
 
                 # 3. Register heartbeat event
                 try:
@@ -713,3 +779,290 @@ def get_adaptive_path_progress(user: Any, goal_path_id: int) -> Dict[str, Any]:
         "pacing_feedback": adaptive["pacing_feedback"],
         "items_progress": items_progress,
     }
+
+
+def mark_talk_completed(
+    user: Any,
+    talk_id: int,
+    goal_path_id: Optional[int] = None,
+    *,
+    max_retries: int = 3,
+    backoff_base: float = 0.05,
+) -> Dict[str, Any]:
+    """
+    Atomically mark a talk as completed (100%) for the user, optionally scoped to a GoalPath.
+    When all assigned talks in the GoalPath reach completed status, updates GoalPath (and
+    the parent LearningGoal if all its paths are completed) to 'completed'.
+    """
+    user_id = _resolve_user_id(user)
+    valid_talk_id = validate_talk_id(talk_id)
+
+    if not _talk_exists_in_catalog(valid_talk_id):
+        raise InvalidHeartbeatError(f"Talk ID {valid_talk_id} does not exist in the catalog.")
+
+    now = timezone.now()
+    for attempt in range(max_retries):
+        try:
+            with transaction.atomic():
+                path = None
+                if goal_path_id is not None:
+                    path = GoalPath.objects.select_for_update().filter(id=goal_path_id).first()
+                    if path is None:
+                        raise GoalPathNotFoundError(
+                            f"GoalPath #{goal_path_id} not found or has been deleted."
+                        )
+                    if path.goal.user_id != user_id:
+                        raise GoalAccessDeniedError(
+                            f"GoalPath #{goal_path_id} does not belong to user #{user_id}."
+                        )
+                    if path.items.exists() and not path.items.filter(talk_id=valid_talk_id).exists():
+                        raise InvalidHeartbeatError(
+                            f"Talk ID {valid_talk_id} is not assigned to GoalPath #{goal_path_id}."
+                        )
+
+                progress = TalkProgress.objects.select_for_update().filter(
+                    user_id=user_id,
+                    talk_id=valid_talk_id,
+                    goal_path_id=goal_path_id,
+                ).first()
+
+                if progress is None:
+                    progress = TalkProgress.objects.create(
+                        user_id=user_id,
+                        talk_id=valid_talk_id,
+                        goal_path_id=goal_path_id,
+                        status="completed",
+                        completion_percent=100.0,
+                        completed_at=now,
+                        last_engaged_at=now,
+                    )
+                else:
+                    progress.status = "completed"
+                    progress.completion_percent = 100.0
+                    if not progress.completed_at:
+                        progress.completed_at = now
+                    progress.last_engaged_at = now
+                    progress.save()
+
+                path_completed = False
+                goal_completed = False
+                if path is not None:
+                    item_talk_ids = list(path.items.values_list("talk_id", flat=True))
+                    if item_talk_ids:
+                        completed_ids = set(
+                            TalkProgress.objects.filter(
+                                user_id=user_id,
+                                goal_path_id=goal_path_id,
+                                status="completed",
+                                talk_id__in=item_talk_ids,
+                            ).values_list("talk_id", flat=True)
+                        )
+                        if len(completed_ids) == len(set(item_talk_ids)):
+                            path_completed = True
+                            if path.status != "completed":
+                                path.status = "completed"
+                                path.save()
+
+                            goal = LearningGoal.objects.select_for_update().filter(id=path.goal_id).first()
+                            if goal and not goal.paths.exclude(status__in=["completed", "archived"]).exists():
+                                goal_completed = True
+                                if goal.status != "completed":
+                                    goal.status = "completed"
+                                    goal.save()
+
+                return {
+                    "status": "completed",
+                    "talk_id": valid_talk_id,
+                    "goal_path_id": goal_path_id,
+                    "progress": progress,
+                    "path_completed": path_completed,
+                    "goal_completed": goal_completed,
+                }
+        except OperationalError as exc:
+            if "locked" in str(exc).lower() and attempt < max_retries - 1:
+                sleep_time = backoff_base * (2 ** attempt) + random.uniform(0, 0.05)
+                time.sleep(sleep_time)
+                continue
+            raise
+
+
+# ==============================================================================
+# Unified Feedback & Interaction Persistence (UserInteraction single source)
+# ==============================================================================
+
+_FEEDBACK_TO_INTERACTION = {
+    "like": "like",
+    "more_like_this": "like",
+    "dislike": "dislike",
+    "not_interested": "dislike",
+    "save": "save",
+    "watched": "watched",
+    "rate": "rate",
+    "feedback": "feedback",
+}
+
+
+def record_unified_feedback(
+    *,
+    user: Any = None,
+    session_key: Optional[str] = None,
+    talk_id: Any = None,
+    feedback_type: str = "",
+    reason: str = "",
+    rating_value: Optional[float] = None,
+    recommendation_source: str = "direct",
+    trigger_cf_refresh: bool = True,
+) -> Dict[str, Any]:
+    """
+    Persist user feedback strictly into UserInteraction (single authoritative table)
+    without writing duplicate UserFeedback rows, and trigger controlled CF refresh.
+    """
+    try:
+        tid = int(talk_id)
+        if isinstance(talk_id, bool) or tid < 1:
+            raise ValueError("Non-positive talk_id")
+    except (ValueError, TypeError):
+        raise InvalidFeedbackError("A valid positive integer talk_id is required.")
+
+    if not _talk_exists_in_catalog(tid):
+        raise InvalidFeedbackError(f"Talk ID {tid} does not exist in the catalog.")
+
+    raw_type = str(feedback_type or "").strip().lower()
+    mapped_type = _FEEDBACK_TO_INTERACTION.get(raw_type)
+    if not mapped_type:
+        raise InvalidFeedbackError(
+            "Invalid feedback_type. Allowed values: like, dislike, not_interested, more_like_this, save, watched, rate, feedback."
+        )
+
+    is_authenticated = bool(user and getattr(user, "is_authenticated", False))
+    if not is_authenticated and not session_key:
+        raise InvalidFeedbackError("Authenticated user or active session_key is required.")
+
+    notes_parts = []
+    if raw_type in {"not_interested", "more_like_this"}:
+        notes_parts.append(f"[{raw_type}]")
+    if reason:
+        notes_parts.append(str(reason).strip())
+    notes_str = " ".join(notes_parts)[:255]
+
+    validated_rating = None
+    if mapped_type == "rate":
+        try:
+            validated_rating = float(rating_value)
+            if not (1.0 <= validated_rating <= 5.0):
+                raise ValueError
+        except (ValueError, TypeError):
+            raise InvalidFeedbackError("rating_value must be a number between 1.0 and 5.0 for 'rate'.")
+
+    with transaction.atomic():
+        # Clear opposing sentiment when switching between like and dislike
+        opposite_type = "dislike" if mapped_type == "like" else ("like" if mapped_type == "dislike" else None)
+
+        if is_authenticated:
+            if opposite_type:
+                UserInteraction.objects.filter(
+                    user=user, talk_id=tid, interaction_type=opposite_type
+                ).delete()
+            interaction, _ = UserInteraction.objects.update_or_create(
+                user=user,
+                talk_id=tid,
+                interaction_type=mapped_type,
+                defaults={
+                    "rating_value": validated_rating,
+                    "recommendation_source": str(recommendation_source or "direct")[:50],
+                    "notes": notes_str,
+                },
+            )
+        else:
+            if opposite_type:
+                UserInteraction.objects.filter(
+                    user__isnull=True,
+                    session_key=session_key,
+                    talk_id=tid,
+                    interaction_type=opposite_type,
+                ).delete()
+            existing = UserInteraction.objects.filter(
+                user__isnull=True,
+                session_key=session_key,
+                talk_id=tid,
+                interaction_type=mapped_type,
+            ).first()
+            if existing:
+                existing.rating_value = validated_rating
+                existing.recommendation_source = str(recommendation_source or "direct")[:50]
+                existing.notes = notes_str
+                existing.save()
+                interaction = existing
+            else:
+                interaction = UserInteraction.objects.create(
+                    session_key=session_key,
+                    talk_id=tid,
+                    interaction_type=mapped_type,
+                    rating_value=validated_rating,
+                    recommendation_source=str(recommendation_source or "direct")[:50],
+                    notes=notes_str,
+                )
+
+    if trigger_cf_refresh:
+        try:
+            from apps.recommendations.services import get_recommender_service
+
+            get_recommender_service().maybe_refresh_collaborative()
+        except Exception as exc:
+            logger.debug("Non-fatal CF refresh check failure: %s", exc)
+
+    return {
+        "interaction": interaction,
+        "talk_id": tid,
+        "interaction_type": mapped_type,
+        "raw_feedback_type": raw_type,
+    }
+
+
+def get_user_disliked_talk_ids(
+    user: Any = None,
+    session_key: Optional[str] = None,
+) -> Set[int]:
+    """
+    Collect disliked/not-interested talk IDs from UserInteraction plus legacy UserFeedback rows,
+    minus any talk explicitly re-liked in UserInteraction.
+    """
+    disliked: Set[int] = set()
+    liked: Set[int] = set()
+
+    if user and getattr(user, "is_authenticated", False):
+        disliked.update(
+            UserInteraction.objects.filter(
+                user=user, interaction_type="dislike"
+            ).values_list("talk_id", flat=True)
+        )
+        disliked.update(
+            UserFeedback.objects.filter(
+                user=user, feedback_type__in=["dislike", "not_interested"]
+            ).values_list("talk_id", flat=True)
+        )
+        liked.update(
+            UserInteraction.objects.filter(
+                user=user, interaction_type="like"
+            ).values_list("talk_id", flat=True)
+        )
+    elif session_key:
+        disliked.update(
+            UserInteraction.objects.filter(
+                user__isnull=True, session_key=session_key, interaction_type="dislike"
+            ).values_list("talk_id", flat=True)
+        )
+        disliked.update(
+            UserFeedback.objects.filter(
+                user__isnull=True,
+                session_key=session_key,
+                feedback_type__in=["dislike", "not_interested"],
+            ).values_list("talk_id", flat=True)
+        )
+        liked.update(
+            UserInteraction.objects.filter(
+                user__isnull=True, session_key=session_key, interaction_type="like"
+            ).values_list("talk_id", flat=True)
+        )
+
+    return disliked - liked

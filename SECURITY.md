@@ -23,17 +23,20 @@ TEDMind is designed with security as an architectural priority. This document ou
   - `CSRF_COOKIE_HTTPONLY = False` (allows single-page AJAX components to read CSRF tokens securely from cookies)
 
 ### 2.3 Protection Against Web Vulnerabilities
-- **Cross-Site Request Forgery (CSRF):** Enforced via Django's `CsrfViewMiddleware`. All state-changing mutations (saving talks, updating preferences, submitting queries) require a valid CSRF token.
+- **Cross-Site Request Forgery (CSRF):** Enforced via Django's `CsrfViewMiddleware`. All state-changing mutations—including talk bookmarking (`toggle_save` requires POST), account logout (`logout` requires POST), saving talks, updating profile preferences, learning paths/goals, feedback/interactions, and heartbeat telemetry API endpoints—require a valid CSRF token. Only `/api/recommendations/generate/` is exempt as a stateless, read-only inference endpoint.
+- **Open Redirect Prevention:** Login `next` parameters and `HTTP_REFERER` redirects are strictly validated using `url_has_allowed_host_and_scheme()` against the active request host.
 - **Cross-Site Scripting (XSS):**
   - Django template auto-escaping is active across all templates.
   - `SECURE_BROWSER_XSS_FILTER = True`
   - `SECURE_CONTENT_TYPE_NOSNIFF = True` prevents MIME-type sniffing.
 - **Clickjacking Protection:** `X_FRAME_OPTIONS = "DENY"` blocks framing of TEDMind in foreign `<frame>`, `<iframe>`, or `<embed>` tags.
 - **SQL Injection Prevention:** All database operations utilize Django ORM parameterized queries with `select_related` and `prefetch_related`. Raw SQL string concatenation is strictly prohibited.
+- **Telemetry & API Input Validation:** Learning telemetry enforces integer bounds (`1 <= dwell_increment <= 300`), catalog existence, `GoalPathItem` membership when assigned, and per-(user, talk) burst rate limiting (`429`). Unhandled internal exceptions return sanitized 500 JSON responses without exposing stack traces.
 
 ### 2.4 Authentication & Access Control
 - **Password Hashing:** Django's default PBKDF2 with SHA-256 password hasher with work factor salt rounds.
-- **Object-Level Authorization:** Users can only query, modify, or delete their own private bookmarks, profile settings, and viewing history.
+- **Object-Level Authorization:** Users can only query, modify, or delete their own private bookmarks, profile settings, learning goals/paths, and viewing history.
+- **Evaluation Privacy:** Individual participant usernames/names and free-text remarks on the Evaluation Dashboard are restricted to `is_staff` reviewers; public visitors see anonymized aggregate statistics only.
 - **Session Protection:** Anonymous sessions are rotated and migrated seamlessly upon user authentication.
 
 ---

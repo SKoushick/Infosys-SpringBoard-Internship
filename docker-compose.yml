@@ -1,36 +1,41 @@
-version: "3.9"
-
 services:
   db:
     image: postgres:15-alpine
     container_name: tedmind_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: tedmind_db
-      POSTGRES_USER: tedmind_user
-      POSTGRES_PASSWORD: tedmind_secure_password
+      POSTGRES_DB: ${POSTGRES_DB:-tedmind_db}
+      POSTGRES_USER: ${POSTGRES_USER:-tedmind_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tedmind_local_dev_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tedmind_user} -d ${POSTGRES_DB:-tedmind_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   web:
     build: .
     container_name: tedmind_web
     restart: unless-stopped
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
-      DJANGO_DEBUG: "False"
-      DJANGO_SECRET_KEY: "production-insecure-change-this-key-in-deployment-2026"
-      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,web"
-      DATABASE_URL: "postgresql://tedmind_user:tedmind_secure_password@db:5432/tedmind_db"
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in environment or .env before starting Docker Compose}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-False}
+      DJANGO_SECURE_COOKIES: ${DJANGO_SECURE_COOKIES:-False}
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-tedmind_user}:${POSTGRES_PASSWORD:-tedmind_local_dev_password}@db:5432/${POSTGRES_DB:-tedmind_db}"
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
     ports:
       - "8000:8000"
     volumes:
-      - ./Module_6_Django_Application/staticfiles:/app/Module_6_Django_Application/staticfiles
+      - static_volume:/app/Module_6_Django_Application/staticfiles
 
 volumes:
   postgres_data:
+  static_volume:

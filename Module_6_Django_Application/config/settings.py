@@ -4,9 +4,11 @@ Supports development and production modes via environment variables.
 Infosys Springboard Internship 7.0
 """
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -60,8 +62,11 @@ INSTALLED_APPS = [
     "apps.api.apps.ApiConfig",
 ]
 
+_HAS_WHITENOISE = importlib.util.find_spec("whitenoise") is not None
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if _HAS_WHITENOISE else []),
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -93,20 +98,28 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# Database Configuration (SQLite by default, PostgreSQL if DATABASE_URL provided)
+# Database Configuration (SQLite by default, strict PostgreSQL when DATABASE_URL is postgres*)
 database_url = os.environ.get("DATABASE_URL", "").strip()
-if database_url and database_url.startswith("postgres"):
-    try:
-        import dj_database_url
-        DATABASES = {"default": dj_database_url.config(default=database_url, conn_max_age=600)}
-    except ImportError:
-        # Fallback to local SQLite if dj_database_url is not installed
-        DATABASES = {
-            "default": {
-                "ENGINE": "django.db.backends.sqlite3",
-                "NAME": BASE_DIR / "db.sqlite3",
-            }
-        }
+if database_url:
+    if database_url.startswith(("postgres://", "postgresql://")):
+        try:
+            import dj_database_url
+        except ImportError as exc:
+            raise ImproperlyConfigured(
+                "DATABASE_URL is configured for PostgreSQL, but dj-database-url is not installed. "
+                "Install dj-database-url and psycopg2-binary (never silently fall back to SQLite)."
+            ) from exc
+
+        parsed_db = dj_database_url.parse(database_url, conn_max_age=600)
+        if not parsed_db or not parsed_db.get("NAME") or "postgres" not in parsed_db.get("ENGINE", ""):
+            raise ImproperlyConfigured(
+                "Invalid PostgreSQL DATABASE_URL configuration: engine or database name missing."
+            )
+        DATABASES = {"default": parsed_db}
+    else:
+        raise ImproperlyConfigured(
+            "Unsupported DATABASE_URL scheme. Provide a postgresql:// URL or omit DATABASE_URL for SQLite."
+        )
 else:
     DATABASES = {
         "default": {
@@ -135,9 +148,19 @@ USE_I18N = True
 USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+if _HAS_WHITENOISE:
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -150,12 +173,15 @@ CSRF_COOKIE_HTTPONLY = False  # Allows frontend JS to read CSRF token for AJAX P
 SESSION_COOKIE_AGE = 1209600  # 2 weeks in seconds
 
 if not DEBUG:
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "True").lower() in ("true", "1")
-    SECURE_HSTS_SECONDS = 31536000  # 1 year HSTS
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    _default_secure_cookies = "True" if SECURE_SSL_REDIRECT else "False"
+    _secure_cookies = os.environ.get("DJANGO_SECURE_COOKIES", _default_secure_cookies).lower() in ("true", "1")
+    SESSION_COOKIE_SECURE = _secure_cookies
+    CSRF_COOKIE_SECURE = _secure_cookies
+    SECURE_HSTS_SECONDS = 31536000 if SECURE_SSL_REDIRECT else 0
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_SSL_REDIRECT
+    SECURE_HSTS_PRELOAD = SECURE_SSL_REDIRECT
 
 # Logging Configuration
 LOGGING = {

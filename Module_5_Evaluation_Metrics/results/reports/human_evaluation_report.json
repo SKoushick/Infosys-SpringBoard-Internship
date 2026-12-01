@@ -1,8 +1,17 @@
 {
   "status": "COMPLETED_HUMAN_EVALUATION",
+  "source_csv": "human_relevance_annotations.csv",
+  "total_queries": 10,
   "total_records_prepared": 200,
   "labeled_records_count": 200,
   "completion_percentage": 100.0,
+  "unique_annotators_count": 1,
+  "annotator_ids": [
+    "expert_evaluator_1"
+  ],
+  "is_single_annotator": true,
+  "evaluation_provenance": "Single-annotator internal review (expert_evaluator_1) across 10 queries; not independent multi-rater validation.",
+  "proxy_disclaimer": "Offline automated benchmarks (NDCG/MAP/Recall on 2,550 talks) use TED editorial related_talks links as proxy ground truth.",
   "binary_relevance_threshold": 2.0,
   "relevance_threshold_convention": "Grades >= 2.0 (Relevant / Highly Relevant) are treated as binary-relevant hits for Graded MAP.",
   "overall_grade_distribution": {
@@ -81,5 +90,7 @@
     "1": "Slightly Relevant: Tangential keyword or speaker overlap, but poor thematic fit.",
     "2": "Relevant: Clear shared subject matter, conceptually sound recommendation.",
     "3": "Highly Relevant: Exemplary companion talk, direct sequel, or deep thematic continuity."
-  }
+  },
+  "dataset_fingerprint": "4f3dafa046320710",
+  "generated_at_utc": "2026-12-01T14:03:20.004800+00:00"
 }

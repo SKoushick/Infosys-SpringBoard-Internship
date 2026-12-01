@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e62b1e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='18' fill='white'%3ET%3C/text%3E%3C/svg%3E">
 
   <!-- Custom TEDMind Styles (cache-busted) -->
-  <link rel="stylesheet" href="{% static 'css/tedmind.css' %}?v=20261201-ui3">
+  <link rel="stylesheet" href="{% static 'css/tedmind.css' %}?v=20261201-ui4">
 
   {% block extra_head %}{% endblock %}
 </head>
@@ -77,7 +77,7 @@
 
             <a href="{% url 'talks:saved' %}" class="btn btn-sm btn-outline-dark rounded-pill position-relative px-2 px-sm-3">
               <i class="bi bi-bookmark-heart text-danger"></i>
-              <span class="d-none d-md-inline ms-1">Saved Profile</span>
+              <span class="d-none d-md-inline ms-1">Saved Library</span>
               <span class="badge rounded-pill bg-danger ms-1 saved-talks-nav-badge" style="{% if not saved_talks_count %}display: none;{% endif %}">
                 {{ saved_talks_count }}
               </span>

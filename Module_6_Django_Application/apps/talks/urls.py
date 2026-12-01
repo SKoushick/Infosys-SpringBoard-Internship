@@ -22,4 +22,9 @@ urlpatterns = [
     # Phase 2 — Goal-Oriented Learning Platform
     path("learning/", views.learning_dashboard_view, name="learning_dashboard"),
     path("learning/paths/<int:path_id>/", views.path_detail_view, name="path_detail"),
+    path(
+        "learning/paths/<int:path_id>/talks/<int:talk_id>/complete/",
+        views.mark_path_talk_completed_view,
+        name="mark_path_talk_completed",
+    ),
 ]

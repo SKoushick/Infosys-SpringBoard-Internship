@@ -13,11 +13,11 @@ from apps.recommendations.services import get_recommender_service
 from apps.talks.media import attach_cached_media, get_cached_talk_media
 from apps.talks.models import (
     SavedTalk,
-    UserFeedback,
     RecommendationEvent,
     UserInteraction,
     HumanEvaluation,
 )
+from apps.talks.services import get_user_disliked_talk_ids
 
 logger = logging.getLogger(__name__)
 
@@ -72,12 +72,18 @@ def recommend_form_view(request):
         if t_data:
             saved_talks.append(t_data)
 
+    profile_recs_enabled = True
+    if request.user.is_authenticated and hasattr(request.user, "profile"):
+        profile_recs_enabled = bool(request.user.profile.recommendations_enabled)
+
     context = {
         "curated_tags": CURATED_INTEREST_TAGS,
         "preselected_talk": preselected_talk,
         "preselected_id": preselected_id,
         "saved_talks": saved_talks,
         "saved_count": len(saved_talks),
+        "recommendations_enabled": profile_recs_enabled,
+        "use_saved_default": profile_recs_enabled and len(saved_talks) > 0,
     }
     return render(request, "recommendations/recommend_form.html", context)
 
@@ -116,6 +122,12 @@ def recommend_results_view(request):
     apply_mmr = data.get("apply_mmr") in ("1", "true", "on", True)
 
     try:
+        mmr_lambda = float(data.get("mmr_lambda", 0.70))
+    except (ValueError, TypeError):
+        mmr_lambda = 0.70
+    mmr_lambda = max(0.0, min(1.0, mmr_lambda))
+
+    try:
         cf_weight = float(data.get("cf_weight", 0.20))
     except (ValueError, TypeError):
         cf_weight = 0.20
@@ -127,9 +139,14 @@ def recommend_results_view(request):
         except (ValueError, TypeError):
             seed_talk_id = None
 
+    profile_recs_enabled = True
+    if request.user.is_authenticated and hasattr(request.user, "profile"):
+        profile_recs_enabled = bool(request.user.profile.recommendations_enabled)
+    effective_use_saved = use_saved_profile and profile_recs_enabled
+
     # Handle saved talks and preferences for personalization
     liked_talk_ids = []
-    if use_saved_profile:
+    if effective_use_saved:
         if request.user.is_authenticated:
             saved_records = SavedTalk.objects.filter(user=request.user)
             liked_talk_ids = [r.talk_id for r in saved_records]
@@ -139,21 +156,20 @@ def recommend_results_view(request):
             saved_records = SavedTalk.objects.filter(session_key=request.session.session_key)
             liked_talk_ids = [r.talk_id for r in saved_records]
 
-    # Handle negative feedback to exclude or down-weight talks
-    disliked_talk_ids = []
-    if request.user.is_authenticated:
-        disliked_records = UserFeedback.objects.filter(
-            user=request.user, feedback_type__in=["dislike", "not_interested"]
-        )
-        disliked_talk_ids = [r.talk_id for r in disliked_records]
-    elif request.session.session_key:
-        disliked_records = UserFeedback.objects.filter(
-            session_key=request.session.session_key, feedback_type__in=["dislike", "not_interested"]
-        )
-        disliked_talk_ids = [r.talk_id for r in disliked_records]
+    # Collect negative feedback across UserInteraction + legacy UserFeedback
+    disliked_talk_ids = list(
+        get_user_disliked_talk_ids(request.user, request.session.session_key)
+    )
 
     # Active user identifier for collaborative filtering
     user_id = request.user.username if request.user.is_authenticated else (request.session.session_key or None)
+
+    if not service.is_initialized:
+        messages.error(
+            request,
+            "Recommendation engine artifacts are unavailable. Please run prepare_artifacts before querying recommendations.",
+        )
+        return redirect("recommendations:form")
 
     # Validate that at least one valid input signal is provided
     if not seed_talk_id and not query_text and not selected_tags and not liked_talk_ids and not (method in ("collaborative", "cf") and user_id):
@@ -162,6 +178,33 @@ def recommend_results_view(request):
             "Please provide at least one recommendation input: select a talk, choose interest tags, or describe what you want to learn.",
         )
         return redirect("recommendations:form")
+
+    method_labels = {
+        "hybrid": "Multi-Signal Hybrid (TF-IDF + Semantic + CF)",
+        "tfidf": "TF-IDF Lexical Matcher",
+        "semantic": "Sentence-BERT Semantic Embeddings",
+        "collaborative": "Collaborative Filtering (Item-Item & SVD)",
+        "cf": "Collaborative Filtering (Item-Item & SVD)",
+    }
+
+    signal_compatibility_note = ""
+    has_aux_signals = bool(selected_tags or query_text or liked_talk_ids)
+    if use_saved_profile and not profile_recs_enabled:
+        signal_compatibility_note = (
+            "Profile personalization is disabled in your Account Settings, so saved library and onboarding topic defaults were not applied automatically."
+        )
+    elif seed_talk_id and has_aux_signals and method != "hybrid":
+        signal_compatibility_note = (
+            f"Note: {method_labels.get(method, method)} ranks solely by your selected Seed Talk. "
+            "Switch to Multi-Signal Hybrid to combine seed talk similarity with topic tags, curiosity prompt, and saved library signals."
+        )
+    elif method in ("collaborative", "cf"):
+        cf_status = service.get_collaborative_status()
+        if cf_status.get("cold_start") or not user_id or user_id not in getattr(service.collaborative_rec, "user_to_idx", {}):
+            if not seed_talk_id:
+                signal_compatibility_note = (
+                    "Collaborative Filtering cold-start fallback active: not enough interaction history for this user yet, so content signals are supplementing rankings."
+                )
 
     # Time execution for live latency display
     t0 = time.perf_counter()
@@ -178,9 +221,13 @@ def recommend_results_view(request):
             method=method,
             top_k=top_k,
             apply_mmr=apply_mmr,
+            mmr_lambda=mmr_lambda,
             exclude_talk_ids=set(disliked_talk_ids) if disliked_talk_ids else None,
             user_id=user_id,
             collaborative_weight=cf_weight,
+            user_interests=selected_tags if selected_tags else None,
+            query_text=query_text,
+            liked_talk_ids=liked_talk_ids if liked_talk_ids else None,
         )
     else:
         recommendations = service.recommend_by_interests(
@@ -191,6 +238,7 @@ def recommend_results_view(request):
             method=method,
             top_k=top_k,
             apply_mmr=apply_mmr,
+            mmr_lambda=mmr_lambda,
             user_id=user_id,
             collaborative_weight=cf_weight,
         )
@@ -214,14 +262,6 @@ def recommend_results_view(request):
     except Exception:
         pass
 
-    method_labels = {
-        "hybrid": "Multi-Signal Hybrid (TF-IDF + Semantic + CF)",
-        "tfidf": "TF-IDF Lexical Matcher",
-        "semantic": "Sentence-BERT Semantic Embeddings",
-        "collaborative": "Collaborative Filtering (Item-Item & SVD)",
-        "cf": "Collaborative Filtering (Item-Item & SVD)",
-    }
-
     seed_media = get_cached_talk_media(seed_talk_id, seed_talk.get("url", "")) if seed_talk else None
 
     context = {
@@ -231,12 +271,15 @@ def recommend_results_view(request):
         "seed_media": seed_media,
         "query_text": query_text,
         "selected_tags": selected_tags,
-        "used_saved_profile": use_saved_profile,
+        "used_saved_profile": effective_use_saved,
         "liked_talk_ids_count": len(liked_talk_ids),
         "method": method,
         "method_display": method_labels.get(method, "Hybrid"),
         "top_k": top_k,
         "apply_mmr": apply_mmr,
+        "mmr_lambda": round(mmr_lambda, 2),
+        "signal_compatibility_note": signal_compatibility_note,
+        "recommendations_enabled": profile_recs_enabled,
         "latency_ms": latency_ms,
         "cf_weight": cf_weight,
     }
@@ -430,10 +473,12 @@ def evaluation_dashboard_view(request):
             "message": "Analysis module not available in path.",
         }
 
+    is_staff_viewer = bool(request.user.is_authenticated and request.user.is_staff)
     context = {
         "offline_report": offline_report,
         "live_analysis": live_analysis,
-        "recent_evaluations": live_evaluations[:10],
+        "recent_evaluations": live_evaluations[:10] if is_staff_viewer else [],
+        "is_staff_viewer": is_staff_viewer,
         "has_live_data": len(live_evaluations) > 0,
     }
     return render(request, "recommendations/evaluation_dashboard.html", context)

@@ -22,5 +22,6 @@ urlpatterns = [
     path("learning/goals/<int:goal_id>/", views.api_goal_detail, name="goal_detail"),
     path("learning/paths/<int:path_id>/", views.api_goal_path_detail, name="goal_path_detail"),
     path("learning/paths/<int:path_id>/next/", views.api_path_adaptive_next, name="path_adaptive_next"),
+    path("learning/paths/<int:path_id>/complete/", views.api_path_mark_completed, name="path_mark_completed"),
     path("learning/heartbeat/", views.api_learning_heartbeat, name="learning_heartbeat"),
 ]

@@ -18,8 +18,8 @@ Rather than relying on superficial accuracy claims or unexecuted scripts, this m
 4. **Unified Strict Fair Benchmarking:** All four recommendation strategies—**TF-IDF Content-Based**, **Sentence-BERT Semantic**, **Hybrid Multi-Signal**, and **Hybrid Multi-Signal with MMR**—were evaluated under strictly identical evaluation conditions (same 100 stratified queries, same catalogue, same exclusion rules). Every model evaluated 100/100 queries; strict fair comparison verification passed.
 5. **Rigorous Robustness & Boundary Stress Suite:** 12 automated checks covering unknown IDs, missing transcripts, empty search queries, extreme text lengths, non-existent filter tags, extreme $K$, cold start, and multiple liked talks passed with $100\%$ resilience ($12/12$ PASS).
 6. **Performance & Profiling:** Offline model loading and online per-query latency were strictly isolated with warmups and repeated trials. Mean per-query latency ranges from $32.25\text{ ms}$ (TF-IDF) to $81.12\text{ ms}$ (Hybrid + MMR), well within the $<100\text{ ms}$ real-time interactive threshold.
-7. **Human Relevance Framework:** A 4-point graded relevance framework (0 = Not Relevant, 1 = Slightly Relevant, 2 = Relevant, 3 = Highly Relevant) was formalized with model IDs and rank positions preserved, calculating Graded NDCG@K and Graded MAP@K ($\tau=2$). Status is honestly reported as `PENDING_HUMAN_EVALUATION` (0/200 labeled).
-8. **Automated Verification:** **52 automated unit and integration tests** pass across the entire repository with zero failures.
+7. **Human Relevance Framework:** A 4-point graded relevance framework (0 = Not Relevant, 1 = Slightly Relevant, 2 = Relevant, 3 = Highly Relevant) evaluates 200 candidate records across 10 sample queries and 4 models (`human_relevance_annotations.csv`), reconciled into both `human_evaluation_status.json` and `human_evaluation_report.json` with single-annotator (`expert_evaluator_1`) disclosure.
+8. **Automated Verification:** **170 automated unit and integration tests** pass across the repository (47 core ML/reproducibility, 35 Module 5 evaluation, 88 Django web/API/security).
 
 ---
 
@@ -30,11 +30,11 @@ To maintain scientific integrity and prevent conflating automated proxies with h
 | Status Category | Components Included | Verification Method |
 |---|---|---|
 | **Implemented** | 8 ranking metrics, 4 diversity/coverage metrics, sparse MMR algorithm, multi-field TF-IDF, Sentence-BERT semantic search, hybrid multi-signal fusion, cold-start fallback, configuration validator. | Source code implemented in `src/ted_recommender/` and `Module_5_Evaluation_Metrics/src/`. |
-| **Tested** | Metric correctness, boundary stress checks, duplicate handling, matrix bounds, simulated model failures, fair query verification, deterministic sampling, hand-calculated graded NDCG/MAP proofs. | **52 passed tests** in `pytest -v` (`tests/` and `Module_5_Evaluation_Metrics/tests/`). |
+| **Tested** | Metric correctness, boundary stress checks, duplicate handling, matrix bounds, simulated model failures, fair query verification, deterministic sampling, hand-calculated graded NDCG/MAP proofs. | **82 passed tests** across `pytest tests` (47) and `pytest Module_5_Evaluation_Metrics/tests` (35), plus 88 Django tests (170 total). |
 | **Benchmark Executed** | Unified comparative benchmark across 100 stratified evaluation queries ($K \in \{5, 10, 20\}$) evaluating all 4 models under identical conditions. | `run_evaluation_pipeline.py` execution; outputs saved in `benchmark_summary_table.csv` and `unified_model_comparison_scorecard.json`. |
 | **Proxy Evaluation** | Relative model rankings using TED editorial `related_talks` as ground truth. | Documented as an automated editorial companion proxy, not live user interaction data. |
-| **Human Evaluation Pending** | 4-point graded qualitative evaluation template generated with 200 candidate pairs across 4 models and 10 representative queries. | Status: `PENDING_HUMAN_EVALUATION` (0/200 human grades assigned). No synthetic ratings generated. |
-| **Not Supported by Available Data** | Collaborative Filtering (matrix factorization, user-based or item-based collaborative filtering). | Formally documented as unsupported due to lack of per-user interaction identifiers in the public TED dataset. |
+| **Single-Annotator Human Review** | 4-point graded qualitative review over 200 candidate pairs across 4 models and 10 representative queries (`human_relevance_annotations.csv`). | Reconciled in `human_evaluation_status.json` and `human_evaluation_report.json` (`COMPLETED_HUMAN_EVALUATION`, 200/200 by single internal evaluator `expert_evaluator_1`; not multi-rater). |
+| **Offline Collaborative Filtering** | Public TED dataset omits external user IDs, so offline evaluation measures content/semantic/hybrid models only; runtime CF learns incrementally from recorded app `UserInteraction` logs with cold-start fallback. | Documented transparently via `get_collaborative_status()` and System About disclosures. |
 
 ---
 
@@ -247,10 +247,10 @@ The `RecommenderRobustnessHarness` executed 12 stress cases against boundary con
 
 In accordance with Phase 7:
 - **Template Generation:** `HumanRelevanceHarness` generated a multi-model candidate pool of **200 candidate records** across 10 diverse TED talks (10 queries $\times$ 4 models $\times$ 5 candidate ranks), preserving individual model names (`model_id`) and ranked positions (`rank_position`).
-- **File Location:** `Module_5_Evaluation_Metrics/results/reports/human_relevance_annotation_template.csv`.
+- **Annotated Dataset Location:** `Module_5_Evaluation_Metrics/results/reports/human_relevance_annotations.csv` (with blank template retained at `human_relevance_annotation_template.csv`).
 - **Annotation Scale:** 4-point graded scale ($0 = \text{Not Relevant}, 1 = \text{Slightly Relevant}, 2 = \text{Relevant}, 3 = \text{Highly Relevant}$).
 - **Graded MAP Convention:** Documented binary threshold $\tau = 2.0$. Candidates with grade $\ge 2.0$ are treated as binary-relevant hits.
-- **Status:** **`PENDING_HUMAN_EVALUATION`** (Labeled records: 0 / 200). As required by research integrity rules, no synthetic human ratings were manufactured. When human judges complete the CSV ratings, `human_harness.evaluate_annotations()` will compute graded NDCG and graded MAP automatically.
+- **Reconciled Status:** **`COMPLETED_HUMAN_EVALUATION`** (Labeled records: 200 / 200 across 10 queries), synchronized identically into `human_evaluation_status.json` and `human_evaluation_report.json`. *Provenance Note:* All 200 annotations were scored by a single internal evaluator (`expert_evaluator_1`) and are explicitly disclosed as single-annotator internal review rather than independent multi-rater participant validation.
 
 ---
 
@@ -330,8 +330,8 @@ $env:PYTHONPATH = "src;Module_5_Evaluation_Metrics/src"
 # 3. Execute master Module 5 evaluation pipeline (generates all data, benchmarks, and plots)
 python Module_5_Evaluation_Metrics/run_evaluation_pipeline.py
 
-# 4. Run the complete automated test suite (52 passed tests)
-python -m pytest -v
+# 4. Run automated core & Module 5 tests (47 + 35 = 82 passed tests)
+python -m pytest tests Module_5_Evaluation_Metrics/tests -q
 ```
 
 ---
@@ -347,8 +347,8 @@ python -m pytest -v
 | **MMR Re-Ranking Impact** | **PASS** | Empirically verified: MMR increases Intra-List Diversity from $0.5763$ to $0.6953$ ($+20.6\%$) and Coverage from $50.59\%$ to $54.16\%$. |
 | **System Robustness** | **PASS** | 12/12 stress cases passed in `robustness_report.json` with zero unhandled exceptions. |
 | **Performance Profiling** | **PASS** | Mean per-query latency: $32.3\text{ ms}$ (TF-IDF) to $81.1\text{ ms}$ (Hybrid+MMR); RAM footprint: $64.3\text{ MB}$. |
-| **Human Relevance Framework** | **PASS** | 4-point graded template generated (200 records); model IDs & ranks preserved; honestly marked PENDING_HUMAN_EVALUATION. |
-| **Automated Test Suite** | **PASS** | **52 total tests passing** (20 core tests + 32 Module 5 tests) in 103s with zero regressions. |
+| **Human Relevance Framework** | **PASS** | 200/200 graded records evaluated from `human_relevance_annotations.csv`; reconciled into `human_evaluation_status.json` & `human_evaluation_report.json` with single-annotator disclosure. |
+| **Automated Test Suite** | **PASS** | **170 total tests passing** (47 core ML/reproducibility + 35 Module 5 evaluation + 88 Django web/API/security). |
 | **Documentation & Visuals** | **PASS** | 7 publication-quality plots generated; comprehensive 15-section technical report complete. |
 
 ---

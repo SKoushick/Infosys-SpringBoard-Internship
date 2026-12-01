@@ -338,12 +338,39 @@ class HumanRelevanceHarness:
             }
 
         overall_status = "COMPLETED_HUMAN_EVALUATION" if labeled_count == total_records else "PARTIAL_HUMAN_EVALUATION"
+        total_queries = int(df_ann["query_talk_id"].nunique()) if "query_talk_id" in df_ann.columns else 0
+        if "annotator_id" in labeled_df.columns:
+            annotators = sorted({
+                str(a).strip() for a in labeled_df["annotator_id"].dropna() if str(a).strip()
+            })
+        else:
+            annotators = []
+        unique_annotators_count = len(annotators)
+        if unique_annotators_count == 1:
+            provenance_note = (
+                f"Single-annotator internal review ({annotators[0]}) across {total_queries} queries; "
+                "not independent multi-rater validation."
+            )
+        elif unique_annotators_count > 1:
+            provenance_note = f"Multi-annotator human relevance evaluation ({unique_annotators_count} annotators)."
+        else:
+            provenance_note = "Human relevance evaluation without explicit annotator_id metadata."
 
         return {
             "status": overall_status,
+            "source_csv": annotation_csv_path.name,
+            "total_queries": total_queries,
             "total_records_prepared": total_records,
             "labeled_records_count": labeled_count,
             "completion_percentage": round(float(labeled_count / total_records * 100.0), 2),
+            "unique_annotators_count": unique_annotators_count,
+            "annotator_ids": annotators,
+            "is_single_annotator": unique_annotators_count <= 1,
+            "evaluation_provenance": provenance_note,
+            "proxy_disclaimer": (
+                "Offline automated benchmarks (NDCG/MAP/Recall on 2,550 talks) use TED editorial "
+                "related_talks links as proxy ground truth."
+            ),
             "binary_relevance_threshold": threshold,
             "relevance_threshold_convention": f"Grades >= {threshold} (Relevant / Highly Relevant) are treated as binary-relevant hits for Graded MAP.",
             "overall_grade_distribution": {

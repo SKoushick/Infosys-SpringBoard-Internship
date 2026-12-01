@@ -162,13 +162,15 @@ class FeaturePipeline:
         df: pd.DataFrame,
         batch_size: int = 64,
         force_regenerate: bool = False,
+        embeddings_dir: Optional[Path] = None,
     ) -> np.ndarray:
         """
         Generate semantic sentence embeddings using SentenceTransformers.
         Uses cached embeddings if already available on disk.
         Uses fallback strategy for talks without transcripts (title + description + tags).
         """
-        cache_file = EMBEDDING_CACHE_DIR / "ted_semantic_embeddings.npy"
+        emb_dir = embeddings_dir or EMBEDDING_CACHE_DIR
+        cache_file = emb_dir / "ted_semantic_embeddings.npy"
         if cache_file.exists() and not force_regenerate:
             logger.info(f"Loading cached embeddings from {cache_file}...")
             embeddings = np.load(cache_file)
@@ -186,7 +188,7 @@ class FeaturePipeline:
             raise
 
         # Construct meaningful semantic summary texts for each talk:
-        # Title + Description + Tags + first 1000 characters of transcript (if present)
+        # Title + Description + Tags + first 1200 characters of transcript (if present)
         texts_to_embed = []
         for _, row in df.iterrows():
             title = str(row.get("title", "")).strip()
@@ -196,7 +198,6 @@ class FeaturePipeline:
             has_t = bool(row.get("has_transcript", False))
 
             if has_t and transcript:
-                # Truncate transcript to excerpt to keep semantic density high
                 excerpt = transcript[:1200]
                 text = f"{title}. {desc} Topics: {tags}. Excerpt: {excerpt}"
             else:
@@ -212,7 +213,7 @@ class FeaturePipeline:
         )
 
         self.embedding_matrix = np.asarray(embeddings, dtype=np.float32)
-        EMBEDDING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        emb_dir.mkdir(parents=True, exist_ok=True)
         np.save(cache_file, self.embedding_matrix)
         logger.info(f"Saved semantic embeddings to {cache_file}: shape {self.embedding_matrix.shape}")
         return self.embedding_matrix
@@ -236,10 +237,14 @@ class FeaturePipeline:
         models_dir: Optional[Path] = None,
         features_dir: Optional[Path] = None,
         df: Optional[pd.DataFrame] = None,
+        embeddings_dir: Optional[Path] = None,
     ) -> Dict[str, str]:
         """Save fitted vectorizers, combined matrix, talk IDs, and artifact manifest."""
+        from datetime import datetime, timezone
+
         m_dir = models_dir or TFIDF_MODELS_DIR
         f_dir = features_dir or TFIDF_FEATURES_DIR
+        e_dir = embeddings_dir or EMBEDDING_CACHE_DIR
         m_dir.mkdir(parents=True, exist_ok=True)
         f_dir.mkdir(parents=True, exist_ok=True)
 
@@ -254,16 +259,30 @@ class FeaturePipeline:
             sparse.save_npz(p, self.combined_tfidf_matrix)
             saved["combined_tfidf_matrix"] = str(p)
 
+        if self.talk_ids is None and df is not None and "talk_id" in df.columns:
+            self.talk_ids = df["talk_id"].values.astype(int).copy()
+
         if self.talk_ids is not None:
             p = f_dir / "talk_ids_manifest.npy"
             np.save(p, self.talk_ids)
             saved["talk_ids_manifest"] = str(p)
 
+        if self.embedding_matrix is not None:
+            e_dir.mkdir(parents=True, exist_ok=True)
+            emb_p = e_dir / "ted_semantic_embeddings.npy"
+            if not emb_p.exists() or embeddings_dir is not None:
+                np.save(emb_p, self.embedding_matrix)
+            saved["semantic_embeddings"] = str(emb_p)
+
         dataset_fingerprint = compute_dataset_fingerprint(df) if df is not None else None
 
         manifest = {
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "n_records": int(self.combined_tfidf_matrix.shape[0]) if self.combined_tfidf_matrix is not None else 0,
             "feature_dim": int(self.combined_tfidf_matrix.shape[1]) if self.combined_tfidf_matrix is not None else 0,
+            "embedding_dim": int(self.embedding_matrix.shape[1]) if self.embedding_matrix is not None else 0,
+            "embedding_records": int(self.embedding_matrix.shape[0]) if self.embedding_matrix is not None else 0,
+            "embedding_model_name": self.embedding_model_name,
             "fields": list(self.vectorizers.keys()),
             "dataset_fingerprint": dataset_fingerprint,
             "saved_paths": saved,
@@ -278,37 +297,72 @@ class FeaturePipeline:
         models_dir: Optional[Path] = None,
         features_dir: Optional[Path] = None,
         df: Optional[pd.DataFrame] = None,
+        embeddings_dir: Optional[Path] = None,
+        require_embeddings: bool = False,
+        require_manifest: bool = False,
     ) -> bool:
         """
         Load saved vectorizers, combined matrix, and embedding matrix from disk.
-        Optionally verifies 1-to-1 talk ID alignment if DataFrame is provided.
+        Verifies 1-to-1 talk ID alignment, row counts, and dataset fingerprint when df is provided.
         """
         m_dir = models_dir or TFIDF_MODELS_DIR
         f_dir = features_dir or TFIDF_FEATURES_DIR
+        e_dir = embeddings_dir or EMBEDDING_CACHE_DIR
 
         fields = ["title", "description", "tags", "transcript"]
         for f in fields:
             p = m_dir / f"{f}_tfidf_vectorizer.joblib"
             if not p.exists():
+                logger.error("Missing required TF-IDF vectorizer artifact: %s", p)
                 return False
             self.vectorizers[f] = joblib.load(p)
 
         matrix_p = f_dir / "combined_tfidf_matrix.npz"
         if not matrix_p.exists():
+            logger.error("Missing required TF-IDF matrix artifact: %s", matrix_p)
             return False
         self.combined_tfidf_matrix = sparse.load_npz(matrix_p)
+        if df is not None:
+            verify_row_alignment(df, self.combined_tfidf_matrix.shape[0], "combined_tfidf_matrix")
 
         manifest_ids = f_dir / "talk_ids_manifest.npy"
         if manifest_ids.exists():
             self.talk_ids = np.load(manifest_ids)
             if df is not None:
                 verify_talk_id_alignment(df, self.talk_ids, "saved talk_ids_manifest")
+        elif require_manifest:
+            logger.error("Missing required talk ID manifest artifact: %s", manifest_ids)
+            return False
 
-        emb_p = EMBEDDING_CACHE_DIR / "ted_semantic_embeddings.npy"
+        manifest_json = f_dir / "vectorization_manifest.json"
+        if manifest_json.exists() and df is not None:
+            try:
+                with open(manifest_json, "r", encoding="utf-8") as mf:
+                    m_data = json.load(mf)
+                saved_fp = m_data.get("dataset_fingerprint")
+                if saved_fp:
+                    current_fp = compute_dataset_fingerprint(df)
+                    if saved_fp != current_fp:
+                        raise ValueError(
+                            f"Dataset fingerprint mismatch in vectorization_manifest.json: "
+                            f"expected {saved_fp}, got {current_fp}. Regenerate artifacts."
+                        )
+            except ValueError:
+                raise
+            except Exception as exc:
+                logger.warning("Could not verify vectorization_manifest.json: %s", exc)
+        elif require_manifest and not manifest_json.exists():
+            logger.error("Missing required artifact manifest: %s", manifest_json)
+            return False
+
+        emb_p = e_dir / "ted_semantic_embeddings.npy"
         if emb_p.exists():
             self.embedding_matrix = np.load(emb_p)
             if df is not None:
                 verify_row_alignment(df, self.embedding_matrix.shape[0], "ted_semantic_embeddings")
+        elif require_embeddings:
+            logger.error("Missing required semantic embeddings artifact: %s", emb_p)
+            return False
 
         return True
 

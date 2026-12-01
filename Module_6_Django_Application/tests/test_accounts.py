@@ -7,7 +7,7 @@ from django.test import TestCase, Client
 from django.urls import reverse
 
 from apps.accounts.models import UserProfile
-from apps.talks.models import SavedTalk, Collection, CollectionItem, UserFeedback
+from apps.talks.models import SavedTalk, Collection, CollectionItem, UserFeedback, UserInteraction
 
 User = get_user_model()
 
@@ -120,7 +120,7 @@ class AccountsAndPersonalizationTests(TestCase):
         self.assertEqual(col.item_count, 1)
 
     def test_record_feedback_ajax(self):
-        """Verify recording like/dislike user feedback."""
+        """Verify recording like/dislike user feedback writes strictly to UserInteraction without UserFeedback duplication."""
         self.client.login(username="alex_learner", password=self.user_password)
         url = reverse("talks:record_feedback_ajax")
         response = self.client.post(url, {
@@ -130,7 +130,11 @@ class AccountsAndPersonalizationTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(
-            UserFeedback.objects.filter(
-                user=self.user, talk_id=7, feedback_type="dislike"
+            UserInteraction.objects.filter(
+                user=self.user, talk_id=7, interaction_type="dislike"
             ).exists()
+        )
+        self.assertEqual(
+            UserFeedback.objects.filter(user=self.user, talk_id=7).count(),
+            0,
         )

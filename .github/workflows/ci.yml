@@ -1,0 +1,98 @@
+name: TEDMind CI Validation
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+  pull_request:
+    branches: ["main", "feature/**"]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "True"
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r Module_6_Django_Application/requirements.txt
+
+      - name: Reproducible artifact smoke test (clean-clone fixture)
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from pathlib import Path
+          import tempfile, shutil, subprocess, sys
+
+          clean_csv = Path('Module_1_Data_Collection/Scraped/Data/Processed/ted_talks_clean.csv')
+          if clean_csv.exists():
+              df = pd.read_csv(clean_csv).head(25)
+          else:
+              df = pd.DataFrame([
+                  {
+                      "talk_id": i + 1,
+                      "title": f"Sample Talk {i + 1}: AI and Creativity",
+                      "main_speaker": f"Speaker {i + 1}",
+                      "speaker_occupation": "Researcher",
+                      "description": f"Exploring science, artificial intelligence, and design #{i + 1}.",
+                      "tags": "['technology', 'science', 'design']",
+                      "transcript": f"Transcript discussing innovation technology creativity and learning {i + 1}.",
+                      "event": "TED2026",
+                      "duration": 600 + i * 10,
+                      "views": 100000 + i * 1000,
+                      "comments": 20 + i,
+                      "published_date": 1500000000 + i * 10000,
+                      "film_date": 1490000000 + i * 10000,
+                      "url": f"https://www.ted.com/talks/sample_talk_{i + 1}",
+                      "related_talks": "[]",
+                  }
+                  for i in range(25)
+              ])
+          tmp = Path(tempfile.mkdtemp(prefix='tedmind_ci_artifacts_'))
+          try:
+              src_csv = tmp / 'fixture.csv'
+              df.to_csv(src_csv, index=False)
+              cmd = [
+                  sys.executable, 'scripts/prepare_artifacts.py',
+                  '--source-csv', str(src_csv),
+                  '--features-csv', str(tmp / 'features.csv'),
+                  '--models-dir', str(tmp / 'models'),
+                  '--features-dir', str(tmp / 'features'),
+                  '--embeddings-dir', str(tmp / 'embeddings'),
+                  '--skip-embeddings',
+                  '--allow-short-corpus',
+                  '--force',
+              ]
+              subprocess.run(cmd, check=True)
+          finally:
+              shutil.rmtree(tmp, ignore_errors=True)
+          PY
+
+      - name: Django system checks, migration sync, and static collection
+        working-directory: Module_6_Django_Application
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py collectstatic --noinput
+
+      - name: Run core ML and recommender tests
+        run: pytest tests -q
+
+      - name: Run Module 5 evaluation metrics tests
+        run: pytest Module_5_Evaluation_Metrics/tests -q
+
+      - name: Run Django web application and API test suite
+        working-directory: Module_6_Django_Application
+        run: python manage.py test tests

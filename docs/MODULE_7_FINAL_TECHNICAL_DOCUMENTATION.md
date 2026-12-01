@@ -7,7 +7,7 @@
 **Author / Intern:** S Koushick  
 **Target Submission:** November 2026  
 **Status:** COMPLETE — Full Compliance (Modules 1–8 Audited, Verified, and Benchmark Validated)
-**Total Automated Tests:** 142 / 142 Passing (100% Pass Rate across Core, Evaluation, and Web Suites)
+**Total Automated Tests:** 170 / 170 Passing (100% Pass Rate across Core/Reproducibility: 47, Evaluation: 35, and Web/API/Security: 88)
 
 ---
 
@@ -237,9 +237,9 @@ To prevent metric inflation and maintain scientific transparency, all metrics an
 
 1. **Automated Benchmark Metrics:** Empirical metrics evaluated across 100 stratified queries executed under identical parameters ($K=10$); results are inspected directly from `Module_5_Evaluation_Metrics/results/benchmarks/benchmark_summary_table.csv`.
 2. **Editorial Ground Truth Proxy:** TED.com's human-curated `related_talks` and shared topic tags serve as an automated companion proxy. This reflects editorial curation rather than live individual learner clickstreams.
-3. **Qualitative Human Evaluation (PENDING):** Formally cataloged as `PENDING_HUMAN_EVALUATION` (0/200 human grades assigned). The 4-point qualitative survey template is implemented in code (`Module_5_Evaluation_Metrics/results/reports/human_evaluation_status.json`), but awaiting live user study execution. No synthetic or simulated human scores are claimed.
-4. **Automated Test Results:** 32 automated tests executed via `pytest Module_5_Evaluation_Metrics/tests` validating ranking calculations, NDCG, MAP, ILD, catalog coverage, and data quality invariants.
-5. **Unsupported Architectures:** Collaborative Filtering (matrix factorization) is explicitly documented as unsupported due to the absence of user interaction IDs in public TED datasets.
+3. **Offline Graded Relevance Evaluation (Single-Annotator Internal Review):** `Module_5_Evaluation_Metrics/results/reports/human_relevance_annotations.csv` contains 200/200 graded judgments across 10 sample queries reviewed by a single internal annotator (`expert_evaluator_1`), reconciled into `human_evaluation_status.json` and `human_evaluation_report.json` (`COMPLETED_HUMAN_EVALUATION`). Explicitly disclosed as single-annotator internal review rather than multi-rater participant consensus.
+4. **Automated Test Results:** 35 automated tests executed via `pytest Module_5_Evaluation_Metrics/tests -q`, 47 core ML/reproducibility tests via `pytest tests -q`, and 88 Django web/API/security tests via `manage.py test tests` (170 total).
+5. **Collaborative Filtering Scope:** Public TED datasets omit external user IDs so offline benchmarks measure content/semantic/hybrid models; runtime Item-Item + SVD collaborative filtering activates incrementally from recorded application `UserInteraction` logs with cold-start content fallback.
 6. **Geometric Similarity vs. Probability:** Cosine similarity values $[0.0, 1.0]$ represent directional geometric distance in vector space, **not** calibrated statistical probabilities of user satisfaction.
 
 ### 7.2 Benchmark Scorecard Across 100 Stratified Queries
@@ -536,7 +536,7 @@ $$\text{Foundational} \xrightarrow{\text{lexical \& pace escalation}} \text{Inte
 1. **Static Catalog Snapshot:** The dataset comprises 2,550 talks published through 2020. The current system operates on this curated snapshot without real-time synchronization against TED.com.
 2. **Absence of Collaborative Filtering Data:** Because public TED datasets omit user-specific interaction IDs, recommendation relies exclusively on content-based, semantic, hybrid, and user profile signals.
 3. **SQLite Single-Writer Concurrency:** While SQLite WAL mode and exponential retry loops handle concurrent access effectively in single-node settings, high-concurrency production deployments should transition to PostgreSQL for row-level locking (`SELECT FOR UPDATE`).
-4. **Qualitative Human Evaluation Pending:** The 4-point qualitative human evaluation protocol is fully designed and operationalized in code, but awaiting formal crowdsourced scoring (currently 0/200 human grades assigned).
+4. **Single-Annotator Offline Human Review vs Live Study:** The static 200-record offline graded set was scored by a single internal evaluator (`expert_evaluator_1`); broader multi-participant validation is collected incrementally via the live `/recommendations/evaluate/` harness.
 
 ### 13.2 Future Horizons
 - **Dynamic Catalog Ingestion:** Automated ingestion pipelines to scrape and vectorize contemporary TED Talks continuously.

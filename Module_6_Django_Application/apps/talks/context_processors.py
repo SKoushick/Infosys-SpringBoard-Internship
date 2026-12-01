@@ -21,12 +21,23 @@ def tedmind_global_context(request):
         saved_talk_ids = set(saved_qs.values_list("talk_id", flat=True))
 
     service = get_recommender_service()
-    popular_tags = [t[0] for t in service.top_tags[:12]] if service.is_initialized else []
+    is_initialized = bool(service and service.is_initialized)
+    popular_tags = [t[0] for t in service.top_tags[:12]] if is_initialized else []
+    catalog_count = len(service.df) if (is_initialized and service.df is not None) else 0
+    cf_status = (
+        service.get_collaborative_status()
+        if is_initialized and hasattr(service, "get_collaborative_status")
+        else {"available": False, "cold_start": True}
+    )
 
     return {
         "saved_talks_count": saved_count,
         "saved_talk_ids": saved_talk_ids,
         "global_popular_tags": popular_tags,
+        "recommender_initialized": is_initialized,
+        "recommender_error": getattr(service, "initialization_error", None) if service else "Unavailable",
+        "catalog_count": catalog_count,
+        "cf_status": cf_status,
         "app_name": "TEDMind",
         "app_tagline": "Discover ideas worth spreading, personalized around your interests.",
     }

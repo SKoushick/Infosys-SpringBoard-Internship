@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.talks.models import (
@@ -15,11 +16,16 @@ from apps.talks.models import (
     Collection,
     CollectionItem,
     ViewingHistory,
-    UserFeedback,
     UserInteraction,
     HumanEvaluation,
     GoalPath,
     LearningGoal,
+)
+from apps.talks.services import (
+    record_unified_feedback,
+    mark_talk_completed,
+    InvalidFeedbackError,
+    LearningServiceError,
 )
 from apps.recommendations.services import get_recommender_service
 from apps.talks.media import (
@@ -38,18 +44,19 @@ def home_view(request):
     featured_talks = service.get_featured_talks(limit=6)
     popular_talks = service.get_popular_talks(limit=6)
 
-    # If user is authenticated and has preferred topics, provide personalized teaser
+    # If user is authenticated, opted in to personalization, and has preferred topics, provide personalized teaser
     personalized_talks = []
     user_topics = []
     if request.user.is_authenticated and hasattr(request.user, "profile"):
-        user_topics = request.user.profile.get_preferred_topics_list()
-        if user_topics:
-            personalized_talks = service.recommend_by_interests(
-                user_interests=user_topics,
-                method="hybrid",
-                top_k=6,
-                apply_mmr=True,
-            )
+        if getattr(request.user.profile, "recommendations_enabled", True):
+            user_topics = request.user.profile.get_preferred_topics_list()
+            if user_topics and service.is_initialized:
+                personalized_talks = service.recommend_by_interests(
+                    user_interests=user_topics,
+                    method="hybrid",
+                    top_k=6,
+                    apply_mmr=True,
+                )
 
     # Recently viewed talks
     recent_viewed = []
@@ -198,10 +205,11 @@ def talk_detail_view(request, talk_id: int):
     return render(request, "talks/talk_detail.html", context)
 
 
+@require_POST
 def toggle_save_talk_view(request, talk_id: int):
     """
     Bookmark / save talk for authenticated user or anonymous browser session.
-    Accepts both POST (recommended, CSRF-safe) and GET (legacy fallback).
+    Requires POST with CSRF verification.
     """
     user = request.user if request.user.is_authenticated else None
     if not user and not request.session.session_key:
@@ -212,6 +220,8 @@ def toggle_save_talk_view(request, talk_id: int):
     talk = service.get_talk_by_id(talk_id)
 
     if not talk:
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"status": "error", "message": "Talk not found."}, status=404)
         messages.error(request, "Talk not found.")
         return redirect("talks:explore")
 
@@ -241,17 +251,38 @@ def toggle_save_talk_view(request, talk_id: int):
     if not created:
         saved_obj.delete()
         action = "removed"
+        if user:
+            UserInteraction.objects.filter(
+                user=user, talk_id=talk_id, interaction_type="save"
+            ).delete()
+        elif session_key:
+            UserInteraction.objects.filter(
+                user__isnull=True, session_key=session_key, talk_id=talk_id, interaction_type="save"
+            ).delete()
         messages.info(request, f'Removed "{talk["title"]}" from your saved talks.')
     else:
         action = "added"
-        messages.success(request, f'Saved "{talk["title"]}" to your profile.')
+        try:
+            record_unified_feedback(
+                user=request.user,
+                session_key=session_key,
+                talk_id=talk_id,
+                feedback_type="save",
+                recommendation_source="direct",
+                trigger_cf_refresh=True,
+            )
+        except InvalidFeedbackError:
+            pass
+        messages.success(request, f'Saved "{talk["title"]}" to your library.')
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({"status": "ok", "action": action, "talk_id": talk_id})
 
-    # Return to previous page or talk detail
-    next_url = request.META.get("HTTP_REFERER") or f"/talks/{talk_id}/"
-    return redirect(next_url)
+    # Return safely to previous same-origin page or talk detail
+    referer = request.META.get("HTTP_REFERER")
+    if referer and url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}):
+        return redirect(referer)
+    return redirect("talks:detail", talk_id=talk_id)
 
 
 def saved_talks_view(request):
@@ -354,7 +385,7 @@ def add_to_collection_ajax(request):
 
 @require_POST
 def record_feedback_ajax(request):
-    """AJAX endpoint to record user feedback on recommended talks."""
+    """AJAX endpoint to record unified user feedback into UserInteraction."""
     talk_id = request.POST.get("talk_id")
     feedback_type = request.POST.get("feedback_type", "like")
     reason = request.POST.get("reason", "").strip()
@@ -362,18 +393,29 @@ def record_feedback_ajax(request):
     if not talk_id:
         return JsonResponse({"error": "talk_id required"}, status=400)
 
-    user = request.user if request.user.is_authenticated else None
+    if not request.user.is_authenticated and not request.session.session_key:
+        request.session.create()
     s_key = request.session.session_key or ""
 
-    UserFeedback.objects.create(
-        user=user,
-        session_key=s_key,
-        talk_id=int(talk_id),
-        feedback_type=feedback_type,
-        reason=reason,
-    )
+    try:
+        result = record_unified_feedback(
+            user=request.user,
+            session_key=s_key,
+            talk_id=talk_id,
+            feedback_type=feedback_type,
+            reason=reason,
+            recommendation_source="direct",
+            trigger_cf_refresh=True,
+        )
+    except InvalidFeedbackError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
 
-    return JsonResponse({"status": "ok", "message": "Feedback recorded."})
+    return JsonResponse({
+        "status": "ok",
+        "message": "Feedback recorded.",
+        "talk_id": result["talk_id"],
+        "interaction_type": result["interaction_type"],
+    })
 
 
 @require_POST
@@ -394,8 +436,14 @@ def record_interaction_ajax(request):
 
     try:
         talk_id = int(talk_id_raw)
+        if isinstance(talk_id_raw, bool) or talk_id < 1:
+            raise ValueError
     except (ValueError, TypeError):
         return JsonResponse({"status": "error", "message": "Invalid talk_id"}, status=400)
+
+    service = get_recommender_service()
+    if service.is_initialized and not service.get_talk_by_id(talk_id):
+        return JsonResponse({"status": "error", "message": "Talk not found in catalog"}, status=404)
 
     valid_types = {"like", "dislike", "save", "watched", "rate", "feedback"}
     if interaction_type not in valid_types:
@@ -454,7 +502,6 @@ def record_interaction_ajax(request):
 
     # Sync with SavedTalk if save
     if interaction_type == "save":
-        service = get_recommender_service()
         talk = service.get_talk_by_id(talk_id)
         if talk:
             SavedTalk.objects.get_or_create(
@@ -468,6 +515,11 @@ def record_interaction_ajax(request):
                     "is_liked": True,
                 },
             )
+
+    try:
+        service.maybe_refresh_collaborative()
+    except Exception:
+        pass
 
     return JsonResponse({
         "status": "ok",
@@ -596,6 +648,40 @@ def path_detail_view(request, path_id: int):
         "items_enriched": items_enriched,
     }
     return render(request, "talks/path_detail.html", context)
+
+
+@login_required
+@require_POST
+def mark_path_talk_completed_view(request, path_id: int, talk_id: int):
+    """Mark a specific talk inside a user's GoalPath as completed (100%)."""
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
+    try:
+        result = mark_talk_completed(
+            user=request.user,
+            talk_id=talk_id,
+            goal_path_id=path_id,
+        )
+    except LearningServiceError as exc:
+        if is_ajax:
+            return JsonResponse({"status": "error", "error": str(exc)}, status=400)
+        messages.error(request, str(exc))
+        return redirect("talks:path_detail", path_id=path_id)
+
+    if is_ajax:
+        return JsonResponse({
+            "status": "completed",
+            "talk_id": result["talk_id"],
+            "goal_path_id": result["goal_path_id"],
+            "path_completed": result["path_completed"],
+            "goal_completed": result["goal_completed"],
+            "completion_percent": result["progress"].completion_percent,
+        })
+
+    if result["path_completed"]:
+        messages.success(request, "Congratulations! All talks in this learning path are now completed.")
+    else:
+        messages.success(request, f"Talk #{talk_id} marked as completed.")
+    return redirect("talks:path_detail", path_id=path_id)
 
 
 def talk_media_api_view(request):

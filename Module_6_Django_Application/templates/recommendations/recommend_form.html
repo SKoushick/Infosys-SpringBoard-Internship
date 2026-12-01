@@ -21,7 +21,7 @@
         <div class="col-lg-4 text-lg-end">
           <div class="d-inline-flex flex-wrap gap-2 justify-content-lg-end">
             <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
-              <i class="bi bi-collection-play text-danger me-1"></i>2,550 Talks
+              <i class="bi bi-collection-play text-danger me-1"></i>{{ catalog_count|default:"2,550" }} Talks
             </span>
             <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
               <i class="bi bi-cpu text-primary me-1"></i>384-d MiniLM
@@ -30,6 +30,15 @@
         </div>
       </div>
     </div>
+
+    {% if recommender_initialized is False %}
+    <div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4 d-flex align-items-center gap-3" role="alert">
+      <i class="bi bi-exclamation-triangle-fill fs-4 text-warning"></i>
+      <div>
+        <strong>Recommendation Artifacts Unavailable:</strong> {{ recommender_error|default:"Precomputed TF-IDF / embedding artifacts could not be loaded. Run python manage.py prepare_artifacts to enable recommendations." }}
+      </div>
+    </div>
+    {% endif %}
 
     <!-- Main Recommendation Form -->
     <form action="{% url 'recommendations:results' %}" method="POST" id="recommendationStudioForm">
@@ -43,6 +52,9 @@
             <div class="d-flex align-items-center gap-2 mb-1">
               <span class="badge bg-danger rounded-pill px-2 py-1"><i class="bi bi-bookmark-heart-fill me-1"></i>Profile Personalization</span>
               <span class="text-muted small fw-semibold">{{ saved_count }} Saved Talk{{ saved_count|pluralize }} in Library</span>
+              {% if not recommendations_enabled %}
+              <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1">Disabled in Settings</span>
+              {% endif %}
             </div>
             <p class="text-secondary small mb-0">
               Bias recommendations with your saved library:
@@ -53,7 +65,7 @@
           </div>
           <div>
             <div class="form-check form-switch fs-5 mb-0">
-              <input class="form-check-input" type="checkbox" role="switch" id="useSavedSwitch" name="use_saved_profile" value="1" checked>
+              <input class="form-check-input" type="checkbox" role="switch" id="useSavedSwitch" name="use_saved_profile" value="1" {% if use_saved_default %}checked{% endif %} {% if not recommendations_enabled %}disabled{% endif %}>
               <label class="form-check-label fs-6 fw-bold ms-1" for="useSavedSwitch">Incorporate Library</label>
             </div>
           </div>
@@ -73,18 +85,18 @@
 
         <div class="p-3 p-md-4 bg-light border-bottom">
           <!-- Signal Navigation Switcher -->
-          <div class="signal-nav-pills" role="tablist">
-            <button type="button" class="signal-tab-btn active" id="tabBtnSeed" onclick="switchSignalTab('seed')">
+          <div class="signal-nav-pills" role="tablist" aria-label="Recommendation Input Signals">
+            <button type="button" class="signal-tab-btn active" id="tabBtnSeed" role="tab" aria-selected="true" aria-controls="paneSeed" onclick="switchSignalTab('seed')">
               <i class="bi bi-play-circle signal-icon"></i>
               <span>Method A: Seed Talk</span>
               <span id="seedStatusDot" class="badge bg-danger rounded-pill {% if not preselected_talk %}d-none{% endif %}" style="font-size: 0.65rem;">Active</span>
             </button>
-            <button type="button" class="signal-tab-btn" id="tabBtnTopics" onclick="switchSignalTab('topics')">
+            <button type="button" class="signal-tab-btn" id="tabBtnTopics" role="tab" aria-selected="false" aria-controls="paneTopics" onclick="switchSignalTab('topics')">
               <i class="bi bi-tags signal-icon"></i>
               <span>Method B: Topic Themes</span>
               <span id="topicsCountBadge" class="badge bg-danger rounded-pill d-none" style="font-size: 0.65rem;">0</span>
             </button>
-            <button type="button" class="signal-tab-btn" id="tabBtnPrompt" onclick="switchSignalTab('prompt')">
+            <button type="button" class="signal-tab-btn" id="tabBtnPrompt" role="tab" aria-selected="false" aria-controls="panePrompt" onclick="switchSignalTab('prompt')">
               <i class="bi bi-chat-left-text signal-icon"></i>
               <span>Method C: Curiosity Prompt</span>
               <span id="promptStatusDot" class="badge bg-danger rounded-pill d-none" style="font-size: 0.65rem;">Active</span>
@@ -94,7 +106,7 @@
 
         <div class="card-body p-4">
           <!-- Pane 1: Seed Talk Input -->
-          <div id="paneSeed" class="signal-pane">
+          <div id="paneSeed" class="signal-pane" role="tabpanel" aria-labelledby="tabBtnSeed" aria-hidden="false">
             <label class="form-label fw-bold text-dark fs-6 d-flex align-items-center mb-1">
               <i class="bi bi-play-circle-fill text-danger me-2"></i>
               Method A: Select a TED Talk You Enjoyed
@@ -143,7 +155,7 @@
           </div>
 
           <!-- Pane 2: Topic Cloud -->
-          <div id="paneTopics" class="signal-pane d-none">
+          <div id="paneTopics" class="signal-pane d-none" role="tabpanel" aria-labelledby="tabBtnTopics" aria-hidden="true">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <label class="form-label fw-bold text-dark fs-6 d-flex align-items-center mb-0">
                 <i class="bi bi-tags-fill text-danger me-2"></i>
@@ -166,7 +178,7 @@
           </div>
 
           <!-- Pane 3: Natural Curiosity Prompt -->
-          <div id="panePrompt" class="signal-pane d-none">
+          <div id="panePrompt" class="signal-pane d-none" role="tabpanel" aria-labelledby="tabBtnPrompt" aria-hidden="true">
             <label class="form-label fw-bold text-dark fs-6 d-flex align-items-center mb-1">
               <i class="bi bi-chat-left-quote-fill text-danger me-2"></i>
               Method C: Describe Your Curiosity in Natural Language
@@ -204,12 +216,18 @@
             <span class="badge bg-danger rounded-circle" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">2</span>
             <h5 class="mb-0 fw-bold">Select Recommendation Engine &amp; Diversity</h5>
           </div>
-          <span class="badge bg-success-subtle text-success small fw-bold rounded-pill px-3 py-1">Production Validated</span>
+          <span class="badge {% if recommender_initialized is False %}bg-warning-subtle text-warning{% else %}bg-info-subtle text-info{% endif %} small fw-bold rounded-pill px-3 py-1">
+            {% if recommender_initialized is False %}Artifacts Unavailable{% else %}Multi-Signal &amp; Artifact-Backed{% endif %}
+          </span>
         </div>
 
         <div class="card-body p-4">
           <!-- Model Selection Cards -->
           <label class="form-label fw-bold text-dark fs-6 mb-3">Recommendation Architecture</label>
+          <div id="methodSignalCompatibilityAlert" class="alert alert-info border-0 small rounded-3 py-2 px-3 d-none" role="status">
+            <i class="bi bi-info-circle-fill me-1"></i>
+            <span id="methodSignalCompatibilityText"></span>
+          </div>
           <div class="row g-3 mb-4">
             <div class="col-xl-3 col-md-6">
               <label class="selectable-box d-block position-relative h-100 is-selected">
@@ -271,7 +289,7 @@
                   Balanced Optimal: Blends topical relevance with +20.6% list diversity.
                 </div>
 
-                <input type="range" class="form-range" id="mmrRangeInput" min="0.2" max="1.0" step="0.05" value="0.70" oninput="updateMmrSlider(this.value)">
+                <input type="range" class="form-range" id="mmrRangeInput" name="mmr_lambda" min="0.2" max="1.0" step="0.05" value="0.70" oninput="updateMmrSlider(this.value)">
 
                 <div class="slider-scale-ticks">
                   <span>0.20 (Maximum Discovery)</span>
@@ -305,7 +323,7 @@
 
       <!-- Action Button -->
       <div class="text-center mb-4">
-        <button type="submit" class="btn btn-ted btn-lg px-5 py-3 fs-5 shadow-lg">
+        <button type="submit" id="generateRecsSubmitBtn" class="btn btn-ted btn-lg px-5 py-3 fs-5 shadow-lg">
           <i class="bi bi-stars me-2"></i> Generate Recommendations
         </button>
       </div>
@@ -315,20 +333,46 @@
 </div>
 
 <script>
-// Switch between Seed, Topics, and Prompt input panes
+// Switch between Seed, Topics, and Prompt input panes with ARIA tab state synchronization
 function switchSignalTab(tab) {
-  document.querySelectorAll('.signal-tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.signal-pane').forEach(p => p.classList.add('d-none'));
+  const tabMap = {
+    seed: { btn: 'tabBtnSeed', pane: 'paneSeed' },
+    topics: { btn: 'tabBtnTopics', pane: 'paneTopics' },
+    prompt: { btn: 'tabBtnPrompt', pane: 'panePrompt' }
+  };
 
-  if (tab === 'seed') {
-    document.getElementById('tabBtnSeed').classList.add('active');
-    document.getElementById('paneSeed').classList.remove('d-none');
-  } else if (tab === 'prompt') {
-    document.getElementById('tabBtnPrompt').classList.add('active');
-    document.getElementById('panePrompt').classList.remove('d-none');
-  } else if (tab === 'topics') {
-    document.getElementById('tabBtnTopics').classList.add('active');
-    document.getElementById('paneTopics').classList.remove('d-none');
+  Object.keys(tabMap).forEach(key => {
+    const btn = document.getElementById(tabMap[key].btn);
+    const pane = document.getElementById(tabMap[key].pane);
+    const isActive = key === tab;
+    if (btn) {
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    }
+    if (pane) {
+      pane.classList.toggle('d-none', !isActive);
+      pane.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+    }
+  });
+}
+
+function updateMethodSignalCompatibilityNote() {
+  const alertBox = document.getElementById('methodSignalCompatibilityAlert');
+  const alertText = document.getElementById('methodSignalCompatibilityText');
+  if (!alertBox || !alertText) return;
+
+  const selectedMethodEl = document.querySelector('input[name="method"]:checked');
+  const method = selectedMethodEl ? selectedMethodEl.value : 'hybrid';
+  const hasSeed = Boolean((document.getElementById('seedTalkIdInput') || {}).value);
+  const hasTopics = Boolean((document.getElementById('selectedInterestsInput') || {}).value);
+  const hasPrompt = Boolean(((document.getElementById('queryTextInput') || {}).value || '').trim());
+  const auxCount = (hasTopics ? 1 : 0) + (hasPrompt ? 1 : 0);
+
+  if (method !== 'hybrid' && hasSeed && auxCount > 0) {
+    alertText.textContent = 'Single-signal model selected alongside a Seed Talk: Topic Themes and Curiosity Prompt are ignored unless you choose Multi-Signal Hybrid.';
+    alertBox.classList.remove('d-none');
+  } else {
+    alertBox.classList.add('d-none');
   }
 }
 
@@ -479,6 +523,28 @@ function clearSelectedTopics() {
   document.querySelectorAll('.interest-tag-pill').forEach(btn => {
     btn.classList.remove('btn-danger', 'text-white');
     btn.classList.add('btn-outline-secondary');
+  });
+  updateMethodSignalCompatibilityNote();
+}
+
+document.querySelectorAll('input[name="method"]').forEach(radio => {
+  radio.addEventListener('change', updateMethodSignalCompatibilityNote);
+});
+if (promptInput) {
+  promptInput.addEventListener('input', updateMethodSignalCompatibilityNote);
+}
+document.querySelectorAll('.interest-tag-pill').forEach(btn => {
+  btn.addEventListener('click', updateMethodSignalCompatibilityNote);
+});
+
+const studioForm = document.getElementById('recommendationStudioForm');
+if (studioForm) {
+  studioForm.addEventListener('submit', function() {
+    const submitBtn = document.getElementById('generateRecsSubmitBtn');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Generating Recommendations...';
+    }
   });
 }
 </script>

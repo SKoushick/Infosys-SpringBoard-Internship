@@ -69,9 +69,12 @@
           </div>
 
           <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-auto">
-            <a href="{% url 'talks:toggle_save' talk.talk_id %}" class="btn btn-sm btn-outline-danger">
-              <i class="bi bi-trash me-1"></i> Remove
-            </a>
+            <form method="post" action="{% url 'talks:toggle_save' talk.talk_id %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-trash me-1"></i> Remove
+              </button>
+            </form>
             <div class="d-flex gap-1">
               <a href="{% url 'recommendations:form' %}?talk_id={{ talk.talk_id }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-sparkles me-1"></i> Similar

@@ -159,8 +159,8 @@
         </div>
         {% endif %}
 
-        <!-- Recent Submissions Table -->
-        {% if recent_evaluations %}
+        <!-- Recent Submissions Table (Staff Restricted for Participant Privacy) -->
+        {% if is_staff_viewer and recent_evaluations %}
         <h5 class="fw-bold mb-3 text-dark">Recent Participant Submissions</h5>
         <div class="table-responsive">
           <table class="table table-sm table-hover align-middle border">
@@ -194,6 +194,11 @@
             </tbody>
           </table>
         </div>
+        {% elif has_live_data %}
+        <div class="alert alert-light border rounded-3 small text-muted mb-0">
+          <i class="bi bi-shield-lock me-1 text-secondary"></i>
+          Individual participant identifiers and free-text notes are restricted to staff reviewers. Aggregated statistics above reflect all recorded submissions.
+        </div>
         {% endif %}
 
         {% endif %}
@@ -211,14 +216,14 @@
         </div>
         <div>
           <span class="badge bg-dark px-3 py-2 fs-7">
-            {{ offline_report.labeled_records_count|default:"200" }} Graded Records
+            {{ offline_report.labeled_records_count|default:"0" }} Graded Records
           </span>
         </div>
       </div>
 
       <div class="card-body p-4">
         <p class="text-muted small mb-4">
-          Offline graded relevance assessment conducted across 10 diverse TED queries evaluating 200 candidate recommendations under the formal exponential gain formula: <code>DCG@K = &sum; (2^rel - 1) / log2(rank + 1)</code>.
+          Graded relevance assessment across {{ offline_report.total_queries|default:"10" }} curated TED queries ({{ offline_report.labeled_records_count|default:"0" }} candidate grades, annotated by {{ offline_report.unique_annotators_count|default:"1" }} internal evaluator) under the exponential gain formula: <code>DCG@K = &sum; (2^rel - 1) / log2(rank + 1)</code>.
         </p>
 
         {% if offline_report.per_model_evaluation %}

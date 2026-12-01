@@ -102,17 +102,38 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 3. AJAX Save / Bookmark Talk buttons (syncs desktop & mobile badges)
+  // 3. AJAX Save / Bookmark Talk buttons (CSRF-protected POST; syncs desktop & mobile badges)
+  const getCsrfToken = () => {
+    const tokenInput = document.querySelector("[name=csrfmiddlewaretoken]");
+    if (tokenInput && tokenInput.value) return tokenInput.value;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.startsWith("csrftoken=")) {
+          return decodeURIComponent(cookie.substring("csrftoken=".length));
+        }
+      }
+    }
+    return "";
+  };
+
   const saveButtons = document.querySelectorAll(".btn-save-talk");
   saveButtons.forEach((btn) => {
     btn.addEventListener("click", function (e) {
       e.preventDefault();
-      const url = this.getAttribute("href") || this.dataset.url;
+      const parentForm = this.closest("form");
+      const url = this.dataset.url || (parentForm && parentForm.getAttribute("action")) || this.getAttribute("href");
+      if (!url) return;
       const icon = this.querySelector("i");
       const textSpan = this.querySelector(".btn-save-text");
 
       fetch(url, {
-        headers: { "X-Requested-With": "XMLHttpRequest" },
+        method: "POST",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "X-CSRFToken": getCsrfToken(),
+        },
       })
         .then((res) => res.json())
         .then((data) => {
