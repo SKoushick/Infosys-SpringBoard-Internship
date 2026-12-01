@@ -3,7 +3,7 @@
 {% block title %}Explore 2,550 TED Talks — TEDMind{% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="container-fluid px-3 px-md-4 px-xl-5 py-4">
 
   <!-- Header & Filter Bar -->
   <div class="row align-items-center mb-4 g-3">
@@ -86,14 +86,9 @@
     {% for talk in talks %}
     <div class="col-lg-4 col-md-6">
       <div class="card-talk">
-        <!-- Banner with Event and Duration -->
-        <div class="card-talk-banner {% cycle 'variant-red' 'variant-blue' 'variant-purple' 'variant-teal' %}">
-          <span class="event-badge">{{ talk.event }}</span>
-          <div class="px-3">
-            <i class="bi bi-chat-quote fs-2 opacity-75"></i>
-          </div>
-          <span class="duration-badge"><i class="bi bi-clock me-1"></i>{{ talk.duration_minutes }}m</span>
-        </div>
+        <!-- Thumbnail Banner with Play Trigger, Event and Duration -->
+        {% cycle 'variant-red' 'variant-blue' 'variant-purple' 'variant-teal' as exp_variant silent %}
+        {% include "includes/_talk_banner.html" with talk=talk banner_variant=exp_variant %}
 
         <div class="card-talk-body">
           <h5 class="talk-title">
@@ -140,7 +135,7 @@
     <ul class="pagination justify-content-center">
       {% if has_previous %}
       <li class="page-item">
-        <a class="page-link" href="?page={{ previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_tag %}&tag={{ selected_tag }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker }}{% endif %}">
+        <a class="page-link" href="?page={{ previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker|urlencode }}{% endif %}">
           <i class="bi bi-chevron-left me-1"></i> Previous
         </a>
       </li>
@@ -154,7 +149,7 @@
 
       {% if has_next %}
       <li class="page-item">
-        <a class="page-link" href="?page={{ next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_tag %}&tag={{ selected_tag }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker }}{% endif %}">
+        <a class="page-link" href="?page={{ next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker|urlencode }}{% endif %}">
           Next <i class="bi bi-chevron-right ms-1"></i>
         </a>
       </li>

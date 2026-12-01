@@ -22,6 +22,11 @@ from apps.talks.models import (
     LearningGoal,
 )
 from apps.recommendations.services import get_recommender_service
+from apps.talks.media import (
+    attach_cached_media,
+    get_cached_talk_media,
+    resolve_talks_media_batch,
+)
 
 
 def home_view(request):
@@ -64,11 +69,16 @@ def home_view(request):
             if len(recent_viewed) >= 4:
                 break
 
+    hero_talk = service.get_talk_by_id(1)
+    hero_talk_media = get_cached_talk_media(1, hero_talk.get("url", "")) if hero_talk else {"thumbnail_url": "", "embed_url": ""}
+
     context = {
-        "featured_talks": featured_talks,
-        "popular_talks": popular_talks,
-        "personalized_talks": personalized_talks,
-        "recent_viewed": recent_viewed,
+        "featured_talks": attach_cached_media(featured_talks),
+        "popular_talks": attach_cached_media(popular_talks),
+        "personalized_talks": attach_cached_media(personalized_talks),
+        "recent_viewed": attach_cached_media(recent_viewed),
+        "hero_talk": hero_talk,
+        "hero_talk_media": hero_talk_media,
         "user_topics": user_topics,
         "total_talks_count": len(service.id_to_talk),
     }
@@ -88,6 +98,8 @@ def explore_view(request):
 
     try:
         page = int(request.GET.get("page", 1))
+        if page < 1:
+            page = 1
     except (ValueError, TypeError):
         page = 1
 
@@ -101,9 +113,19 @@ def explore_view(request):
     )
 
     total_pages = (total_count + per_page - 1) // per_page if total_count > 0 else 1
+    if page > total_pages and total_pages > 0:
+        page = total_pages
+        # Re-fetch page if clamped
+        talks_page, _ = service.search_talks(
+            query=query,
+            tag=tag,
+            speaker=speaker,
+            page=page,
+            per_page=per_page,
+        )
 
     context = {
-        "talks": talks_page,
+        "talks": attach_cached_media(talks_page),
         "total_count": total_count,
         "page": page,
         "total_pages": total_pages,
@@ -114,6 +136,7 @@ def explore_view(request):
         "query": query,
         "selected_tag": tag,
         "selected_speaker": speaker,
+        "top_tags": service.top_tags if hasattr(service, "top_tags") else [],
     }
     return render(request, "talks/explore.html", context)
 
@@ -160,13 +183,15 @@ def talk_detail_view(request, talk_id: int):
     if request.user.is_authenticated:
         user_collections = Collection.objects.filter(user=request.user)
 
-    # Transcript
+    # Transcript & cached media
     transcript = service.get_talk_transcript(talk_id)
+    talk_media = get_cached_talk_media(talk_id, talk.get("url", ""))
 
     context = {
         "talk": talk,
+        "talk_media": talk_media,
         "transcript": transcript,
-        "similar_talks": similar_talks,
+        "similar_talks": attach_cached_media(similar_talks),
         "is_saved": is_saved,
         "user_collections": user_collections,
     }
@@ -252,7 +277,7 @@ def saved_talks_view(request):
         collections = Collection.objects.filter(user=request.user)
 
     context = {
-        "saved_talks": saved_talks,
+        "saved_talks": attach_cached_media(saved_talks),
         "saved_count": len(saved_talks),
         "collections": collections,
     }
@@ -294,7 +319,8 @@ def collection_detail_view(request, collection_id: int):
     for item in collection.items.all():
         t_data = service.get_talk_by_id(item.talk_id)
         if t_data:
-            items_data.append({"item": item, "talk": t_data})
+            enriched = attach_cached_media([t_data])[0]
+            items_data.append({"item": item, "talk": enriched})
 
     return render(
         request,
@@ -551,6 +577,8 @@ def path_detail_view(request, path_id: int):
     items_enriched = []
     for item in items:
         talk_meta = rec_service.get_talk_by_id(item.talk_id) or {}
+        if talk_meta:
+            talk_meta = attach_cached_media([talk_meta])[0]
         p_item_prog = next(
             (p for p in (progress_data["items_progress"] if progress_data else []) if p["talk_id"] == item.talk_id),
             {}
@@ -568,3 +596,29 @@ def path_detail_view(request, path_id: int):
         "items_enriched": items_enriched,
     }
     return render(request, "talks/path_detail.html", context)
+
+
+def talk_media_api_view(request):
+    """
+    Lazy/batch JSON endpoint returning TED thumbnail_url and canonical embed_url
+    for requested talk IDs (e.g. ?ids=1,2,3 or ?talk_id=1).
+    """
+    service = get_recommender_service()
+    raw_ids = request.GET.get("ids") or request.GET.get("talk_id") or ""
+    talk_ids = []
+    for part in str(raw_ids).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            tid = int(part)
+        except ValueError:
+            continue
+        if tid in service.id_to_talk and tid not in talk_ids:
+            talk_ids.append(tid)
+        if len(talk_ids) >= 24:
+            break
+
+    talks = [service.id_to_talk[tid] for tid in talk_ids]
+    media_map = resolve_talks_media_batch(talks, allow_network=True, max_workers=8)
+    return JsonResponse({"media": {str(k): v for k, v in media_map.items()}})

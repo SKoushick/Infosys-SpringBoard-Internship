@@ -3,18 +3,32 @@
 {% block title %}Recommendation Studio — TEDMind{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-  <div class="col-xl-10 col-lg-11 mx-auto">
+<div class="container-fluid px-3 px-md-4 px-xl-5 py-4">
+  <div class="col-xl-11 col-xxl-10 mx-auto">
 
     <!-- Studio Header -->
-    <div class="text-center mb-4">
-      <div class="badge bg-danger-subtle text-danger px-3 py-2 mb-2 rounded-pill fw-bold">
-        <i class="bi bi-stars me-1"></i> Multi-Signal Recommendation Studio
+    <div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-md-4 mb-4">
+      <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+          <div class="d-inline-flex align-items-center gap-2 bg-danger-subtle text-danger px-3 py-1 mb-2 rounded-pill small fw-bold">
+            <i class="bi bi-stars"></i> Multi-Signal Recommendation Studio
+          </div>
+          <h1 class="fw-bold h2 mb-2 text-dark">Generate Your Personalized TED Recommendations</h1>
+          <p class="text-muted small mb-0" style="max-width: 680px; line-height: 1.6;">
+            Combine seed talks, topic interests, and natural language prompts. Our hybrid neural-lexical engine pairs Sentence-BERT semantic vectors with TF-IDF keyword precision and collaborative interaction signals.
+          </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <div class="d-inline-flex flex-wrap gap-2 justify-content-lg-end">
+            <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+              <i class="bi bi-collection-play text-danger me-1"></i>2,550 Talks
+            </span>
+            <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+              <i class="bi bi-cpu text-primary me-1"></i>384-d MiniLM
+            </span>
+          </div>
+        </div>
       </div>
-      <h1 class="fw-bold display-6 mb-2">Generate Your Personalized TED Recommendations</h1>
-      <p class="text-muted mx-auto" style="max-width: 650px;">
-        Combine seed talks, topic interests, and natural language prompts. Our hybrid neural-lexical engine pairs Sentence-BERT semantic vectors with TF-IDF keyword precision.
-      </p>
     </div>
 
     <!-- Main Recommendation Form -->
@@ -23,22 +37,22 @@
 
       <!-- Active User Profile Banner -->
       {% if saved_count > 0 %}
-      <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white overflow-hidden border-start border-danger border-4">
+      <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden border-start border-danger border-4">
         <div class="card-body p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
           <div>
             <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-danger"><i class="bi bi-bookmark-heart-fill me-1"></i>Profile Personalization</span>
+              <span class="badge bg-danger rounded-pill px-2 py-1"><i class="bi bi-bookmark-heart-fill me-1"></i>Profile Personalization</span>
               <span class="text-muted small fw-semibold">{{ saved_count }} Saved Talk{{ saved_count|pluralize }} in Library</span>
             </div>
             <p class="text-secondary small mb-0">
-              Bias recommendations with your saved library: 
+              Bias recommendations with your saved library:
               <span class="text-dark fw-medium">
                 {% for s in saved_talks|slice:":3" %}"{{ s.title|truncatechars:35 }}"{% if not forloop.last %}, {% endif %}{% endfor %}{% if saved_count > 3 %} and {{ saved_count|add:"-3" }} more{% endif %}
               </span>
             </p>
           </div>
           <div>
-            <div class="form-check form-switch fs-5">
+            <div class="form-check form-switch fs-5 mb-0">
               <input class="form-check-input" type="checkbox" role="switch" id="useSavedSwitch" name="use_saved_profile" value="1" checked>
               <label class="form-check-label fs-6 fw-bold ms-1" for="useSavedSwitch">Incorporate Library</label>
             </div>
@@ -48,26 +62,32 @@
       {% endif %}
 
       <!-- Step 1: Input Signals Selection -->
-      <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white overflow-hidden">
-        <div class="card-header bg-dark text-white py-3 px-4 d-flex align-items-center justify-content-between">
+      <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+        <div class="card-header bg-dark text-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-danger rounded-circle p-2" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">1</span>
+            <span class="badge bg-danger rounded-circle" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">1</span>
             <h5 class="mb-0 fw-bold">Select Your Input Signals</h5>
           </div>
-          <span class="badge bg-secondary-subtle text-light small fw-normal">Choose one, two, or all three</span>
+          <span class="badge bg-secondary bg-opacity-50 text-light small fw-normal rounded-pill px-3 py-1">Combine one, two, or all three signals</span>
         </div>
 
-        <div class="p-4 bg-light border-bottom">
+        <div class="p-3 p-md-4 bg-light border-bottom">
           <!-- Signal Navigation Switcher -->
           <div class="signal-nav-pills" role="tablist">
             <button type="button" class="signal-tab-btn active" id="tabBtnSeed" onclick="switchSignalTab('seed')">
-              <i class="bi bi-play-circle me-1 signal-icon"></i> Method A: Seed Talk
-            </button>
-            <button type="button" class="signal-tab-btn" id="tabBtnPrompt" onclick="switchSignalTab('prompt')">
-              <i class="bi bi-chat-left-text me-1 signal-icon"></i> Method C: Curiosity Prompt
+              <i class="bi bi-play-circle signal-icon"></i>
+              <span>Method A: Seed Talk</span>
+              <span id="seedStatusDot" class="badge bg-danger rounded-pill {% if not preselected_talk %}d-none{% endif %}" style="font-size: 0.65rem;">Active</span>
             </button>
             <button type="button" class="signal-tab-btn" id="tabBtnTopics" onclick="switchSignalTab('topics')">
-              <i class="bi bi-tags me-1 signal-icon"></i> Method B: Topic Themes
+              <i class="bi bi-tags signal-icon"></i>
+              <span>Method B: Topic Themes</span>
+              <span id="topicsCountBadge" class="badge bg-danger rounded-pill d-none" style="font-size: 0.65rem;">0</span>
+            </button>
+            <button type="button" class="signal-tab-btn" id="tabBtnPrompt" onclick="switchSignalTab('prompt')">
+              <i class="bi bi-chat-left-text signal-icon"></i>
+              <span>Method C: Curiosity Prompt</span>
+              <span id="promptStatusDot" class="badge bg-danger rounded-pill d-none" style="font-size: 0.65rem;">Active</span>
             </button>
           </div>
         </div>
@@ -88,15 +108,15 @@
             <!-- Selected Talk Card Preview -->
             <div id="selectedTalkDisplay" class="mb-3 {% if not preselected_talk %}d-none{% endif %}">
               <div class="card border border-danger-subtle bg-danger-subtle bg-opacity-10 rounded-3 p-3">
-                <div class="d-flex justify-content-between align-items-start gap-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
                   <div>
-                    <span class="badge bg-danger mb-1">Selected Seed Talk</span>
+                    <span class="badge bg-danger mb-1 rounded-pill">Selected Seed Talk</span>
                     <h6 class="fw-bold mb-1 text-dark" id="selectedTalkTitle">{% if preselected_talk %}{{ preselected_talk.title }}{% endif %}</h6>
                     <div class="text-muted small" id="selectedTalkSpeaker">
-                      {% if preselected_talk %}<i class="bi bi-person me-1"></i>{{ preselected_talk.main_speaker }} • {{ preselected_talk.event }} ({{ preselected_talk.published_year }}){% endif %}
+                      {% if preselected_talk %}<i class="bi bi-person me-1"></i>{{ preselected_talk.main_speaker }} &bull; {{ preselected_talk.event }} ({{ preselected_talk.published_year }}){% endif %}
                     </div>
                   </div>
-                  <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearSelectedTalk()">
+                  <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="clearSelectedTalk()">
                     <i class="bi bi-x-lg me-1"></i> Remove
                   </button>
                 </div>
@@ -107,65 +127,35 @@
             <div class="position-relative">
               <div class="input-group input-group-lg">
                 <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                <input type="text" id="talkSearchInput" class="form-control border-start-0" placeholder="Type title or speaker (e.g. Ken Robinson, happiness, neuroscience, AI)..." autocomplete="off">
+                <input type="text" id="talkSearchInput" data-studio-managed="1" class="form-control border-start-0" placeholder="Type title or speaker (e.g. Ken Robinson, happiness, neuroscience, AI)..." autocomplete="off">
               </div>
               <!-- Dropdown Results Container -->
-              <div id="talkSearchResults" class="list-group position-absolute w-100 shadow-lg z-3 d-none mt-1" style="max-height: 280px; overflow-y: auto;"></div>
+              <div id="talkSearchResults" class="list-group position-absolute w-100 shadow-lg z-3 d-none mt-1 rounded-3 overflow-hidden" style="max-height: 280px; overflow-y: auto;"></div>
             </div>
 
             <!-- Quick Suggestion Chips -->
-            <div class="mt-3">
-              <span class="text-muted small fw-semibold me-2">Popular Seeds:</span>
-              <span class="query-chip" onclick="selectSeedById(1, 'Do schools kill creativity?', 'Sir Ken Robinson')">#1 Ken Robinson (Creativity)</span>
-              <span class="query-chip" onclick="selectSeedById(2, 'Averting the climate crisis', 'Al Gore')">#2 Al Gore (Climate)</span>
-              <span class="query-chip" onclick="selectSeedById(7, 'Simplicity sells', 'David Pogue')">#7 David Pogue (Design)</span>
+            <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
+              <span class="text-muted small fw-semibold">Popular Seeds:</span>
+              <button type="button" class="query-chip" onclick="selectSeedById(1, 'Do schools kill creativity?', 'Ken Robinson')">#1 Ken Robinson (Creativity)</button>
+              <button type="button" class="query-chip" onclick="selectSeedById(2, 'Averting the climate crisis', 'Al Gore')">#2 Al Gore (Climate)</button>
+              <button type="button" class="query-chip" onclick="selectSeedById(7, 'Simplicity sells', 'David Pogue')">#7 David Pogue (Design)</button>
             </div>
           </div>
 
-          <!-- Pane 2: Natural Curiosity Prompt -->
-          <div id="panePrompt" class="signal-pane d-none">
-            <label class="form-label fw-bold text-dark fs-6 d-flex align-items-center mb-1">
-              <i class="bi bi-chat-left-quote-fill text-danger me-2"></i>
-              Method C: Describe Your Curiosity in Natural Language
-            </label>
-            <p class="text-muted small mb-2">
-              Explain your intellectual interests, challenges, or curiosity. Sentence-BERT transforms your query into a 384-dimensional dense vector space.
-            </p>
-            <textarea name="query_text" id="queryTextInput" class="form-control p-3 mb-3" rows="3" placeholder="e.g. I want to understand how artificial intelligence impacts the creative arts, human decision making, and the future of higher education..."></textarea>
-            
-            <div>
-              <span class="text-muted small fw-semibold d-block mb-2">Inspirational Prompts (Click to Fill):</span>
-              <div class="d-flex flex-wrap gap-2">
-                <span class="query-chip" onclick="fillPrompt('Artificial intelligence ethics, alignment, and the future of human consciousness.')">
-                  <i class="bi bi-cpu me-1"></i> AI & Human Consciousness
-                </span>
-                <span class="query-chip" onclick="fillPrompt('The neuroscience of habit formation, mindfulness, and cognitive resilience.')">
-                  <i class="bi bi-activity me-1"></i> Neuroscience & Habits
-                </span>
-                <span class="query-chip" onclick="fillPrompt('Innovative architecture, clean energy solutions, and sustainable cities for the next century.')">
-                  <i class="bi bi-buildings me-1"></i> Sustainable Cities
-                </span>
-                <span class="query-chip" onclick="fillPrompt('Behavioral economics, irrational decision making, and what makes human societies thrive.')">
-                  <i class="bi bi-graph-up me-1"></i> Behavioral Economics
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Pane 3: Topic Cloud -->
+          <!-- Pane 2: Topic Cloud -->
           <div id="paneTopics" class="signal-pane d-none">
             <div class="d-flex justify-content-between align-items-center mb-1">
               <label class="form-label fw-bold text-dark fs-6 d-flex align-items-center mb-0">
                 <i class="bi bi-tags-fill text-danger me-2"></i>
                 Method B: Select Topics of Interest
               </label>
-              <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0" onclick="clearSelectedTopics()">Clear all</button>
+              <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-0 fw-semibold" onclick="clearSelectedTopics()">Clear all</button>
             </div>
             <p class="text-muted small mb-3">
               Click topics to add or remove them from your thematic bias profile.
             </p>
 
-            <input type="hidden" name="interests" id="selectedInterestsInput" value="">
+            <input type="hidden" name="interests" id="selectedInterestsInput" data-studio-managed="1" value="">
             <div class="d-flex flex-wrap gap-2" id="topicChipsContainer">
               {% for tag in curated_tags %}
               <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill interest-tag-pill px-3 py-1" data-tag="{{ tag }}">
@@ -174,61 +164,91 @@
               {% endfor %}
             </div>
           </div>
+
+          <!-- Pane 3: Natural Curiosity Prompt -->
+          <div id="panePrompt" class="signal-pane d-none">
+            <label class="form-label fw-bold text-dark fs-6 d-flex align-items-center mb-1">
+              <i class="bi bi-chat-left-quote-fill text-danger me-2"></i>
+              Method C: Describe Your Curiosity in Natural Language
+            </label>
+            <p class="text-muted small mb-2">
+              Explain your intellectual interests, challenges, or curiosity. Sentence-BERT transforms your query into a 384-dimensional dense vector space.
+            </p>
+            <textarea name="query_text" id="queryTextInput" class="form-control p-3 mb-3 rounded-3" rows="3" placeholder="e.g. I want to understand how artificial intelligence impacts the creative arts, human decision making, and the future of higher education..."></textarea>
+
+            <div>
+              <span class="text-muted small fw-semibold d-block mb-2">Inspirational Prompts (Click to Fill):</span>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="query-chip" onclick="fillPrompt('Artificial intelligence ethics, alignment, and the future of human consciousness.')">
+                  <i class="bi bi-cpu"></i> AI &amp; Human Consciousness
+                </button>
+                <button type="button" class="query-chip" onclick="fillPrompt('The neuroscience of habit formation, mindfulness, and cognitive resilience.')">
+                  <i class="bi bi-activity"></i> Neuroscience &amp; Habits
+                </button>
+                <button type="button" class="query-chip" onclick="fillPrompt('Innovative architecture, clean energy solutions, and sustainable cities for the next century.')">
+                  <i class="bi bi-buildings"></i> Sustainable Cities
+                </button>
+                <button type="button" class="query-chip" onclick="fillPrompt('Behavioral economics, irrational decision making, and what makes human societies thrive.')">
+                  <i class="bi bi-graph-up"></i> Behavioral Economics
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Step 2: Model Architecture & Diversity Tuning -->
-      <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white overflow-hidden">
-        <div class="card-header bg-dark text-white py-3 px-4 d-flex align-items-center justify-content-between">
+      <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+        <div class="card-header bg-dark text-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-danger rounded-circle p-2" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">2</span>
-            <h5 class="mb-0 fw-bold">Select Recommendation Engine & Diversity</h5>
+            <span class="badge bg-danger rounded-circle" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">2</span>
+            <h5 class="mb-0 fw-bold">Select Recommendation Engine &amp; Diversity</h5>
           </div>
-          <span class="badge bg-success-subtle text-success small fw-bold">Production Validated</span>
+          <span class="badge bg-success-subtle text-success small fw-bold rounded-pill px-3 py-1">Production Validated</span>
         </div>
 
         <div class="card-body p-4">
           <!-- Model Selection Cards -->
           <label class="form-label fw-bold text-dark fs-6 mb-3">Recommendation Architecture</label>
           <div class="row g-3 mb-4">
-            <div class="col-md-3">
-              <label class="selectable-box d-block position-relative h-100">
+            <div class="col-xl-3 col-md-6">
+              <label class="selectable-box d-block position-relative h-100 is-selected">
                 <input type="radio" name="method" value="hybrid" class="form-check-input position-absolute top-0 end-0 m-3" checked>
-                <div class="badge bg-danger mb-2">Recommended</div>
-                <h6 class="fw-bold mb-1">Multi-Signal Hybrid</h6>
+                <div class="badge bg-danger rounded-pill mb-2">Recommended</div>
+                <h6 class="fw-bold mb-1 text-dark">Multi-Signal Hybrid</h6>
                 <p class="text-muted small mb-0">
                   Tri-signal fusion (Sentence-BERT + TF-IDF + Collaborative). Blends semantic meaning with keyword precision and community taste.
                 </p>
               </label>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-xl-3 col-md-6">
               <label class="selectable-box d-block position-relative h-100">
                 <input type="radio" name="method" value="collaborative" class="form-check-input position-absolute top-0 end-0 m-3">
-                <div class="badge bg-success mb-2">Community Taste</div>
-                <h6 class="fw-bold mb-1">Collaborative Filtering</h6>
+                <div class="badge bg-success rounded-pill mb-2">Community Taste</div>
+                <h6 class="fw-bold mb-1 text-dark">Collaborative Filtering</h6>
                 <p class="text-muted small mb-0">
                   Item-Item cosine interaction vectors + SVD latent factor decomposition based on community engagement and ratings.
                 </p>
               </label>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-xl-3 col-md-6">
               <label class="selectable-box d-block position-relative h-100">
                 <input type="radio" name="method" value="semantic" class="form-check-input position-absolute top-0 end-0 m-3">
-                <div class="badge bg-primary mb-2">Transformer</div>
-                <h6 class="fw-bold mb-1">Sentence-BERT Semantic</h6>
+                <div class="badge bg-primary rounded-pill mb-2">Transformer</div>
+                <h6 class="fw-bold mb-1 text-dark">Sentence-BERT Semantic</h6>
                 <p class="text-muted small mb-0">
                   384-dimensional dense embeddings via all-MiniLM-L6-v2. Discovers deep thematic and conceptual parallels.
                 </p>
               </label>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-xl-3 col-md-6">
               <label class="selectable-box d-block position-relative h-100">
                 <input type="radio" name="method" value="tfidf" class="form-check-input position-absolute top-0 end-0 m-3">
-                <div class="badge bg-secondary mb-2">Lexical Match</div>
-                <h6 class="fw-bold mb-1">TF-IDF Multi-Field</h6>
+                <div class="badge bg-secondary rounded-pill mb-2">Lexical Match</div>
+                <h6 class="fw-bold mb-1 text-dark">TF-IDF Multi-Field</h6>
                 <p class="text-muted small mb-0">
                   Multi-field sparse n-gram matcher across 44,613 features. Strict vocabulary, speaker, and curated topic alignment.
                 </p>
@@ -245,14 +265,14 @@
                     <i class="bi bi-shuffle text-danger me-1"></i>
                     Maximal Marginal Relevance (MMR) Diversity Tuning
                   </label>
-                  <span class="badge bg-dark text-white" id="mmrLambdaDisplay">&lambda; = 0.70</span>
+                  <span class="badge bg-dark text-white rounded-pill px-2 py-1" id="mmrLambdaDisplay">&lambda; = 0.70</span>
                 </div>
                 <div class="text-muted small mb-2" id="mmrStatusLabel">
                   Balanced Optimal: Blends topical relevance with +20.6% list diversity.
                 </div>
-                
+
                 <input type="range" class="form-range" id="mmrRangeInput" min="0.2" max="1.0" step="0.05" value="0.70" oninput="updateMmrSlider(this.value)">
-                
+
                 <div class="slider-scale-ticks">
                   <span>0.20 (Maximum Discovery)</span>
                   <span class="fw-bold text-danger">0.70 (Recommended)</span>
@@ -271,7 +291,7 @@
                   Recommendation Cutoff (Top-K)
                 </label>
                 <div class="text-muted small mb-2">Number of ranked talks to return:</div>
-                <select name="top_k" class="form-select form-select-lg">
+                <select name="top_k" class="form-select form-select-lg rounded-3">
                   <option value="5">Top 5 Talks (Focused Brief)</option>
                   <option value="10" selected>Top 10 Talks (Standard Cohort)</option>
                   <option value="15">Top 15 Talks (Extended Exploration)</option>
@@ -284,9 +304,9 @@
       </div>
 
       <!-- Action Button -->
-      <div class="text-center mb-5">
+      <div class="text-center mb-4">
         <button type="submit" class="btn btn-ted btn-lg px-5 py-3 fs-5 shadow-lg">
-          <i class="bi bi-sparkles me-2"></i> Generate Recommendations
+          <i class="bi bi-stars me-2"></i> Generate Recommendations
         </button>
       </div>
 
@@ -295,7 +315,7 @@
 </div>
 
 <script>
-// Switch between Seed, Prompt, and Topic input panes
+// Switch between Seed, Topics, and Prompt input panes
 function switchSignalTab(tab) {
   document.querySelectorAll('.signal-tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.signal-pane').forEach(p => p.classList.add('d-none'));
@@ -314,17 +334,28 @@ function switchSignalTab(tab) {
 
 // Fill prompt chip
 function fillPrompt(text) {
-  document.getElementById('queryTextInput').value = text;
+  const input = document.getElementById('queryTextInput');
+  input.value = text;
+  updatePromptIndicator();
   switchSignalTab('prompt');
+}
+
+function updatePromptIndicator() {
+  const input = document.getElementById('queryTextInput');
+  const dot = document.getElementById('promptStatusDot');
+  if (input && dot) {
+    dot.classList.toggle('d-none', input.value.trim().length === 0);
+  }
 }
 
 // Select seed talk
 function selectSeedById(id, title, speaker) {
   document.getElementById('seedTalkIdInput').value = id;
   document.getElementById('selectedTalkTitle').innerText = title;
-  document.getElementById('selectedTalkSpeaker').innerHTML = '<i class="bi bi-person me-1"></i>' + speaker;
+  document.getElementById('selectedTalkSpeaker').innerHTML = '<i class="bi bi-person me-1"></i>' + escapeHtml(speaker);
   document.getElementById('selectedTalkDisplay').classList.remove('d-none');
   document.getElementById('talkSearchResults').classList.add('d-none');
+  document.getElementById('seedStatusDot').classList.remove('d-none');
   switchSignalTab('seed');
 }
 
@@ -332,6 +363,7 @@ function clearSelectedTalk() {
   document.getElementById('seedTalkIdInput').value = '';
   document.getElementById('selectedTalkDisplay').classList.add('d-none');
   document.getElementById('talkSearchInput').value = '';
+  document.getElementById('seedStatusDot').classList.add('d-none');
 }
 
 // MMR slider display
@@ -358,6 +390,11 @@ function toggleMmrSwitch(enabled) {
 let searchTimeout = null;
 const searchInput = document.getElementById('talkSearchInput');
 const resultsBox = document.getElementById('talkSearchResults');
+const promptInput = document.getElementById('queryTextInput');
+
+if (promptInput) {
+  promptInput.addEventListener('input', updatePromptIndicator);
+}
 
 if (searchInput) {
   searchInput.addEventListener('input', function() {
@@ -378,10 +415,10 @@ if (searchInput) {
             data.results.forEach(t => {
               const item = document.createElement('a');
               item.href = '#';
-              item.className = 'list-group-item list-group-item-action py-2';
+              item.className = 'list-group-item list-group-item-action py-2 px-3';
               item.innerHTML = `
-                <div class="fw-bold small text-dark">${t.title}</div>
-                <div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-person me-1"></i>${t.main_speaker} • ${t.event || 'TED'}</div>
+                <div class="fw-bold small text-dark">${escapeHtml(t.title)}</div>
+                <div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-person me-1"></i>${escapeHtml(t.main_speaker)} &bull; ${escapeHtml(t.event || 'TED')}</div>
               `;
               item.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -391,7 +428,7 @@ if (searchInput) {
             });
             resultsBox.classList.remove('d-none');
           } else {
-            resultsBox.innerHTML = '<div class="list-group-item small text-muted">No talks matching query</div>';
+            resultsBox.innerHTML = '<div class="list-group-item small text-muted py-2 px-3">No talks matching query</div>';
             resultsBox.classList.remove('d-none');
           }
         })
@@ -401,7 +438,6 @@ if (searchInput) {
     }, 200);
   });
 
-  // Hide dropdown on click outside
   document.addEventListener('click', function(e) {
     if (!searchInput.contains(e.target) && !resultsBox.contains(e.target)) {
       resultsBox.classList.add('d-none');
@@ -412,6 +448,7 @@ if (searchInput) {
 // Topic chips selection
 const selectedTopics = new Set();
 const topicsInput = document.getElementById('selectedInterestsInput');
+const topicsCountBadge = document.getElementById('topicsCountBadge');
 
 document.querySelectorAll('.interest-tag-pill').forEach(btn => {
   btn.addEventListener('click', function() {
@@ -426,12 +463,19 @@ document.querySelectorAll('.interest-tag-pill').forEach(btn => {
       this.classList.add('btn-danger', 'text-white');
     }
     topicsInput.value = Array.from(selectedTopics).join(',');
+    if (topicsCountBadge) {
+      topicsCountBadge.innerText = selectedTopics.size;
+      topicsCountBadge.classList.toggle('d-none', selectedTopics.size === 0);
+    }
   });
 });
 
 function clearSelectedTopics() {
   selectedTopics.clear();
   topicsInput.value = '';
+  if (topicsCountBadge) {
+    topicsCountBadge.classList.add('d-none');
+  }
   document.querySelectorAll('.interest-tag-pill').forEach(btn => {
     btn.classList.remove('btn-danger', 'text-white');
     btn.classList.add('btn-outline-secondary');

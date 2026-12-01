@@ -1,0 +1,31 @@
+<div class="card-talk-banner {{ banner_variant|default:'variant-red' }}">
+  <img
+    src="{{ talk.thumbnail_url|default:'' }}"
+    alt="{{ talk.title }}"
+    loading="lazy"
+    data-talk-thumb-id="{{ talk.talk_id }}"
+    class="card-talk-thumb {% if not talk.thumbnail_url %}d-none{% endif %}"
+  >
+  <div class="card-talk-scrim"></div>
+  <span class="event-badge">{{ talk.event }}</span>
+  {% if badge_match_pct %}
+    <span class="score-pill bg-white text-dark shadow-sm position-relative" style="z-index: 3; margin-right: 0.5rem;">
+      <i class="bi bi-bullseye text-danger"></i> {{ badge_match_pct }}% Match
+    </span>
+  {% endif %}
+  <button
+    type="button"
+    class="card-play-overlay btn-play-talk"
+    data-talk-id="{{ talk.talk_id }}"
+    data-talk-title="{{ talk.title }}"
+    data-talk-speaker="{{ talk.main_speaker }}"
+    data-talk-url="{{ talk.url|default:'' }}"
+    data-embed-url="{{ talk.embed_url|default:'' }}"
+    data-detail-url="{% url 'talks:detail' talk.talk_id %}"
+    title="Play talk inside TEDMind"
+    aria-label="Play {{ talk.title }}"
+  >
+    <i class="bi bi-play-fill ms-1"></i>
+  </button>
+  <span class="duration-badge"><i class="bi bi-clock me-1"></i>{{ talk.duration_minutes }}m</span>
+</div>

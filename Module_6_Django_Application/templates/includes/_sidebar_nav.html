@@ -1,0 +1,106 @@
+<!-- Shared Dark Sidebar Navigation Content -->
+<div class="tm-sidebar-brand">
+  <a class="d-flex align-items-center text-decoration-none" href="{% url 'talks:home' %}">
+    <span class="tm-brand-icon me-2">T</span>
+    <span class="tm-brand-mark">
+      <span class="brand-ted fs-4">TED</span><span class="brand-mind fs-4">Mind</span>
+    </span>
+  </a>
+  <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25 px-2 py-1" style="font-size: 0.62rem; letter-spacing: 0.4px;">ML STUDIO</span>
+</div>
+
+<div class="tm-sidebar-nav-wrap">
+  <div class="tm-nav-section-label">Discovery</div>
+  <nav class="nav flex-column">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'talks:home' %}">
+      <i class="bi bi-house-door"></i>
+      <span>Home</span>
+    </a>
+
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'explore' or request.resolver_match.url_name == 'detail' %}active{% endif %}" href="{% url 'talks:explore' %}">
+      <i class="bi bi-compass"></i>
+      <span>Explore Talks</span>
+    </a>
+
+    <a class="tm-sidebar-link {% if request.resolver_match.app_name == 'recommendations' and request.resolver_match.url_name != 'evaluation_dashboard' and request.resolver_match.url_name != 'evaluate' %}active{% endif %}" href="{% url 'recommendations:form' %}">
+      <i class="bi bi-stars text-danger"></i>
+      <span>Recommendations</span>
+    </a>
+
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'learning_dashboard' or request.resolver_match.url_name == 'path_detail' %}active{% endif %}" href="{% url 'talks:learning_dashboard' %}">
+      <i class="bi bi-journal-bookmark"></i>
+      <span>Learning Paths</span>
+    </a>
+  </nav>
+
+  <div class="tm-nav-section-label">Library &amp; Research</div>
+  <nav class="nav flex-column">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'saved' or request.resolver_match.url_name == 'collection_detail' %}active{% endif %}" href="{% url 'talks:saved' %}">
+      <i class="bi bi-bookmark-heart"></i>
+      <span>Saved Profile</span>
+      <span {% if is_desktop %}id="savedTalksNavBadge"{% endif %} class="tm-sidebar-badge saved-talks-nav-badge" style="{% if not saved_talks_count %}display: none;{% endif %}">
+        {{ saved_talks_count }}
+      </span>
+    </a>
+
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'evaluation_dashboard' or request.resolver_match.url_name == 'evaluate' %}active{% endif %}" href="{% url 'recommendations:evaluation_dashboard' %}">
+      <i class="bi bi-clipboard-check"></i>
+      <span>Human Evaluation</span>
+    </a>
+
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'talks:about' %}">
+      <i class="bi bi-info-circle"></i>
+      <span>About System</span>
+    </a>
+  </nav>
+
+  <!-- Subtle Engine Status Card -->
+  <div class="tm-sidebar-engine-card mt-4">
+    <div class="d-flex align-items-center justify-content-between mb-1">
+      <span class="small fw-semibold text-white">Hybrid ML Engine</span>
+      <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 rounded-pill" style="font-size: 0.62rem;">Online</span>
+    </div>
+    <div class="text-secondary" style="font-size: 0.72rem; line-height: 1.4;">
+      2,550 TED Talks &bull; TF-IDF + MiniLM-L6-v2 + CF + MMR
+    </div>
+  </div>
+</div>
+
+<!-- Account Footer inside Sidebar -->
+<div class="tm-sidebar-footer">
+  {% if request.user.is_authenticated %}
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <div class="tm-user-avatar">{{ request.user.username|slice:":1" }}</div>
+      <div class="min-w-0 flex-grow-1">
+        <div class="text-white fw-semibold small text-truncate">{{ request.user.username }}</div>
+        <div class="text-secondary" style="font-size: 0.72rem;">Personalized Profile</div>
+      </div>
+    </div>
+    <div class="d-grid gap-1">
+      <a href="{% url 'accounts:profile' %}" class="btn btn-sm tm-sidebar-account-btn text-start py-1 px-2">
+        <i class="bi bi-person me-2"></i>My Profile &amp; Preferences
+      </a>
+      <a href="{% url 'accounts:onboarding' %}" class="btn btn-sm tm-sidebar-account-btn text-start py-1 px-2">
+        <i class="bi bi-tags me-2"></i>Edit Interests
+      </a>
+      <form method="post" action="{% url 'accounts:logout' %}" class="d-grid">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger text-start py-1 px-2">
+          <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+        </button>
+      </form>
+    </div>
+  {% else %}
+    <div class="text-secondary small mb-2" style="font-size: 0.75rem;">
+      Sign in to persist saved talks, collections, and learning progress.
+    </div>
+    <div class="d-grid gap-2">
+      <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-ted">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+      </a>
+      <a href="{% url 'accounts:register' %}" class="btn btn-sm btn-outline-light border-secondary border-opacity-50">
+        Join Free
+      </a>
+    </div>
+  {% endif %}
+</div>

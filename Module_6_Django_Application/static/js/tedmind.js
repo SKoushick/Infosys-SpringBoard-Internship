@@ -1,18 +1,17 @@
 // TEDMind Client-side Interactivity
 
 document.addEventListener("DOMContentLoaded", function () {
-  // 1. Interactive Tag Selection Pills in Recommendation Form
+  // 1. Interactive Tag Selection Pills in Recommendation Form (skip if studio inline manager handles them)
   const tagPills = document.querySelectorAll(".interest-tag-pill");
   const hiddenInterestInput = document.getElementById("selectedInterestsInput");
 
-  if (tagPills.length > 0) {
+  if (tagPills.length > 0 && !(hiddenInterestInput && hiddenInterestInput.dataset.studioManaged === "1")) {
     tagPills.forEach((pill) => {
       pill.addEventListener("click", function () {
         this.classList.toggle("selected");
         this.classList.toggle("btn-outline-secondary");
         this.classList.toggle("btn-ted");
 
-        // Collect all selected tags
         const selected = Array.from(
           document.querySelectorAll(".interest-tag-pill.selected")
         ).map((p) => p.dataset.tag);
@@ -24,13 +23,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 2. Real-time Talk Autocomplete Search in Recommendation Form
+  // 2. Real-time Talk Autocomplete Search (skip if studio inline manager handles it)
   const talkSearchInput = document.getElementById("talkSearchInput");
   const talkResultsList = document.getElementById("talkSearchResults");
   const seedTalkIdInput = document.getElementById("seedTalkIdInput");
   const selectedTalkDisplay = document.getElementById("selectedTalkDisplay");
 
-  if (talkSearchInput && talkResultsList) {
+  if (talkSearchInput && talkResultsList && talkSearchInput.dataset.studioManaged !== "1") {
     let debounceTimer;
 
     talkSearchInput.addEventListener("input", function () {
@@ -63,10 +62,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 item.addEventListener("click", function (e) {
                   e.preventDefault();
                   seedTalkIdInput.value = talk.id;
+                  selectedTalkDisplay.classList.remove("d-none");
                   selectedTalkDisplay.innerHTML = `
                     <div class="alert alert-success d-flex justify-content-between align-items-center py-2 px-3 mb-0">
                       <div>
-                        <strong>Selected Seed Talk:</strong> ${escapeHtml(talk.title)} 
+                        <strong>Selected Seed Talk:</strong> ${escapeHtml(talk.title)}
                         <span class="text-muted">(${escapeHtml(talk.speaker)})</span>
                       </div>
                       <button type="button" class="btn btn-sm btn-outline-danger" id="clearSeedTalkBtn">Change</button>
@@ -78,6 +78,7 @@ document.addEventListener("DOMContentLoaded", function () {
                   document.getElementById("clearSeedTalkBtn").addEventListener("click", function () {
                     seedTalkIdInput.value = "";
                     selectedTalkDisplay.innerHTML = "";
+                    selectedTalkDisplay.classList.add("d-none");
                   });
                 });
                 talkResultsList.appendChild(item);
@@ -94,7 +95,6 @@ document.addEventListener("DOMContentLoaded", function () {
       }, 250);
     });
 
-    // Close autocomplete on outside click
     document.addEventListener("click", function (e) {
       if (!talkSearchInput.contains(e.target) && !talkResultsList.contains(e.target)) {
         talkResultsList.classList.add("d-none");
@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 3. AJAX Save / Bookmark Talk buttons
+  // 3. AJAX Save / Bookmark Talk buttons (syncs desktop & mobile badges)
   const saveButtons = document.querySelectorAll(".btn-save-talk");
   saveButtons.forEach((btn) => {
     btn.addEventListener("click", function (e) {
@@ -119,33 +119,49 @@ document.addEventListener("DOMContentLoaded", function () {
           if (data.status === "ok") {
             if (data.action === "added") {
               if (icon) {
-                icon.className = "bi bi-bookmark-fill text-danger";
+                icon.className = "bi bi-bookmark-fill text-danger me-1";
               }
               if (textSpan) textSpan.innerText = "Saved";
               this.classList.add("btn-saved");
             } else {
               if (icon) {
-                icon.className = "bi bi-bookmark";
+                icon.className = "bi bi-bookmark me-1";
               }
               if (textSpan) textSpan.innerText = "Save";
               this.classList.remove("btn-saved");
             }
 
-            // Update badge if exists
-            const badge = document.getElementById("savedTalksNavBadge");
-            if (badge) {
-              let cur = parseInt(badge.innerText) || 0;
+            const badges = document.querySelectorAll(".saved-talks-nav-badge");
+            badges.forEach((badge) => {
+              let cur = parseInt(badge.innerText, 10) || 0;
               cur = data.action === "added" ? cur + 1 : Math.max(0, cur - 1);
               badge.innerText = cur;
               badge.style.display = cur > 0 ? "inline-block" : "none";
-            }
+            });
           }
         })
         .catch((err) => console.error("Save error:", err));
     });
   });
 
-  // 4. Auto-dismiss alerts after 4 seconds
+  // 4. Architecture selectable box active state sync (fallback for browsers without :has)
+  const radioBoxes = document.querySelectorAll('.selectable-box input[type="radio"]');
+  if (radioBoxes.length > 0) {
+    const syncSelectedBoxes = () => {
+      radioBoxes.forEach((radio) => {
+        const box = radio.closest(".selectable-box");
+        if (box) {
+          box.classList.toggle("is-selected", radio.checked);
+        }
+      });
+    };
+    radioBoxes.forEach((radio) => {
+      radio.addEventListener("change", syncSelectedBoxes);
+    });
+    syncSelectedBoxes();
+  }
+
+  // 5. Auto-dismiss alerts after 4 seconds
   const alerts = document.querySelectorAll(".alert-dismissible");
   alerts.forEach((alert) => {
     setTimeout(() => {
@@ -155,7 +171,126 @@ document.addEventListener("DOMContentLoaded", function () {
       } catch (e) {}
     }, 4000);
   });
+
+  // 6. Lazy-hydrate TED talk thumbnails and embed URLs via /api/talks/media/
+  hydrateTalkThumbnails();
+
+  // 7. Wire In-App TED Video Player buttons & cleanup on modal close
+  document.addEventListener("click", function (e) {
+    const playBtn = e.target.closest(".btn-play-talk");
+    if (!playBtn) return;
+    e.preventDefault();
+    openTedPlayer({
+      talkId: playBtn.dataset.talkId,
+      title: playBtn.dataset.talkTitle || "TED Talk",
+      speaker: playBtn.dataset.talkSpeaker || "",
+      embedUrl: playBtn.dataset.embedUrl || "",
+      externalUrl: playBtn.dataset.talkUrl || "",
+      detailUrl: playBtn.dataset.detailUrl || (playBtn.dataset.talkId ? `/talks/${playBtn.dataset.talkId}/` : "#"),
+    });
+  });
+
+  const playerModalEl = document.getElementById("tedPlayerModal");
+  if (playerModalEl) {
+    playerModalEl.addEventListener("hidden.bs.modal", function () {
+      const iframe = document.getElementById("tedModalIframe");
+      if (iframe) iframe.src = "";
+    });
+  }
 });
+
+function applyTalkMediaToDom(talkId, media) {
+  if (!media) return;
+  if (media.thumbnail_url) {
+    document.querySelectorAll(`img[data-talk-thumb-id="${talkId}"]`).forEach((img) => {
+      img.src = media.thumbnail_url;
+      img.classList.remove("d-none");
+    });
+  }
+  if (media.embed_url) {
+    document.querySelectorAll(`.btn-play-talk[data-talk-id="${talkId}"]`).forEach((btn) => {
+      btn.dataset.embedUrl = media.embed_url;
+    });
+    const inlineIframe = document.getElementById("tedDetailEmbedIframe");
+    if (inlineIframe && inlineIframe.dataset.talkId === String(talkId) && !inlineIframe.dataset.canonicalLoaded) {
+      inlineIframe.dataset.canonicalLoaded = "1";
+      inlineIframe.dataset.embedUrl = media.embed_url;
+      if (inlineIframe.getAttribute("src") && inlineIframe.getAttribute("src") !== media.embed_url) {
+        inlineIframe.src = media.embed_url;
+      }
+    }
+  }
+}
+
+function hydrateTalkThumbnails() {
+  const missingImgs = Array.from(document.querySelectorAll("img[data-talk-thumb-id].d-none"));
+  if (missingImgs.length === 0) return;
+
+  const uniqueIds = Array.from(
+    new Set(missingImgs.map((img) => img.dataset.talkThumbId).filter(Boolean))
+  );
+  const chunkSize = 12;
+
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const batch = uniqueIds.slice(i, i + chunkSize);
+    fetch(`/api/talks/media/?ids=${encodeURIComponent(batch.join(","))}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.media) return;
+        Object.entries(data.media).forEach(([tid, media]) => {
+          applyTalkMediaToDom(tid, media);
+        });
+      })
+      .catch((err) => console.debug("Media hydration skipped:", err));
+  }
+}
+
+function openTedPlayer({ talkId, title, speaker, embedUrl, externalUrl, detailUrl }) {
+  const modalEl = document.getElementById("tedPlayerModal");
+  const titleEl = document.getElementById("tedPlayerModalLabel");
+  const speakerEl = document.getElementById("tedPlayerSpeaker");
+  const iframeEl = document.getElementById("tedModalIframe");
+  const loadingEl = document.getElementById("tedPlayerLoading");
+  const detailLink = document.getElementById("tedModalDetailLink");
+  const extLink = document.getElementById("tedModalExternalLink");
+
+  if (!modalEl || !iframeEl) return;
+
+  if (titleEl) titleEl.textContent = title;
+  if (speakerEl) speakerEl.textContent = speaker;
+  if (detailLink) detailLink.href = detailUrl || "#";
+  if (extLink) {
+    extLink.href = externalUrl || "#";
+    extLink.classList.toggle("d-none", !externalUrl);
+  }
+
+  const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  bsModal.show();
+
+  if (loadingEl) loadingEl.classList.remove("d-none");
+  iframeEl.onload = () => {
+    if (loadingEl) loadingEl.classList.add("d-none");
+  };
+
+  if (talkId) {
+    fetch(`/api/talks/media/?ids=${encodeURIComponent(talkId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const resolved = data && data.media && data.media[String(talkId)];
+        if (resolved) {
+          applyTalkMediaToDom(talkId, resolved);
+          iframeEl.src = resolved.embed_url || embedUrl || "";
+        } else {
+          iframeEl.src = embedUrl || "";
+        }
+      })
+      .catch(() => {
+        iframeEl.src = embedUrl || "";
+      });
+  } else {
+    iframeEl.src = embedUrl || "";
+  }
+}
 
 function escapeHtml(text) {
   const map = {
@@ -165,7 +300,7 @@ function escapeHtml(text) {
     '"': "&quot;",
     "'": "&#039;",
   };
-  return text.replace(/[&<>"']/g, function (m) {
+  return String(text || "").replace(/[&<>"']/g, function (m) {
     return map[m];
   });
 }

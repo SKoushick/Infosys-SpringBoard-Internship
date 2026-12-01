@@ -3,7 +3,7 @@
 {% block title %}About TEDMind — Architecture & Evaluation{% endblock %}
 
 {% block content %}
-<div class="container py-5">
+<div class="container-fluid px-3 px-md-4 px-xl-5 py-4">
   <div class="col-lg-10 mx-auto">
     <!-- Header -->
     <div class="text-center mb-5">
@@ -50,7 +50,7 @@
           <div class="p-3 border rounded bg-light h-100">
             <h5 class="fw-bold text-success">3. Multi-Signal Hybrid + MMR</h5>
             <p class="small text-muted mb-0">
-              Combines lexical similarity, semantic embeddings, and user topical boosts. Applies Maximal Marginal Relevance (MMR, $\lambda=0.70$) with sparse matrix slicing to prevent redundancy and boost intra-list diversity by +20.6%.
+              Combines lexical similarity, semantic embeddings, and user topical boosts. Applies Maximal Marginal Relevance (MMR, &lambda; = 0.70) with sparse matrix slicing to prevent redundancy and boost intra-list diversity by +20.6%.
             </p>
           </div>
         </div>
@@ -61,7 +61,7 @@
     <div class="card border-0 shadow-sm p-4 p-md-5 mb-4 bg-white rounded-3">
       <h3 class="fw-bold mb-2 text-dark"><i class="bi bi-graph-up text-danger me-2"></i>Module 5: Empirical Benchmark Scorecard</h3>
       <p class="text-muted small mb-4">
-        Evaluated under strict identical candidate sets across 100 stratified ground-truth queries ($K=10$) with zero data leakage:
+        Evaluated under strict identical candidate sets across 100 stratified ground-truth queries (K = 10) with zero data leakage:
       </p>
 
       <div class="table-responsive">
@@ -110,7 +110,7 @@
               <td class="text-center">55.44 ms</td>
             </tr>
             <tr class="table-danger">
-              <td><strong>Hybrid Multi-Signal + MMR ($\lambda=0.7$)</strong></td>
+              <td><strong>Hybrid Multi-Signal + MMR (&lambda; = 0.7)</strong></td>
               <td class="text-center">0.0074</td>
               <td class="text-center">0.0033</td>
               <td class="text-center">0.0040</td>

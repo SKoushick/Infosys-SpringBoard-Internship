@@ -3,252 +3,320 @@
 {% block title %}Recommendations ({{ method_display }}) — TEDMind{% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="container-fluid px-3 px-md-4 px-xl-5 py-4">
+  <div class="col-xl-11 col-xxl-10 mx-auto">
 
-  <!-- Breadcrumb -->
-  <nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb small">
-      <li class="breadcrumb-item"><a href="{% url 'talks:home' %}" class="text-decoration-none text-muted">Home</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'recommendations:form' %}" class="text-decoration-none text-muted">Studio</a></li>
-      <li class="breadcrumb-item active fw-semibold" aria-current="page">Results</li>
-    </ol>
-  </nav>
+    <!-- Hidden CSRF token for AJAX interaction buttons -->
+    <div class="d-none">{% csrf_token %}</div>
 
-  <!-- Query Overview Banner -->
-  <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white overflow-hidden">
-    <div class="p-4 bg-light border-bottom">
-      <div class="row align-items-center g-3">
-        <div class="col-lg-8">
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <span class="badge bg-danger text-uppercase px-3 py-1 fw-bold">
-              <i class="bi bi-cpu me-1"></i> {{ method_display }}
-            </span>
-            {% if apply_mmr %}
-            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1">
-              <i class="bi bi-shuffle me-1"></i> MMR Diversity Active (&lambda;=0.70)
-            </span>
-            {% else %}
-            <span class="badge bg-secondary-subtle text-dark border px-3 py-1">
-              Direct Similarity Ranking
-            </span>
-            {% endif %}
-            <span class="badge bg-dark text-white px-3 py-1">
-              <i class="bi bi-lightning-charge me-1"></i> {{ latency_ms }} ms
-            </span>
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{% url 'talks:home' %}" class="text-decoration-none text-muted">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'recommendations:form' %}" class="text-decoration-none text-muted">Recommendation Studio</a></li>
+        <li class="breadcrumb-item active fw-semibold" aria-current="page">Results</li>
+      </ol>
+    </nav>
+
+    <!-- Query Overview Banner -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+      <div class="p-4 bg-light border-bottom">
+        <div class="row align-items-center g-3">
+          <div class="col-lg-8">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span class="badge bg-danger text-uppercase px-3 py-1 fw-bold rounded-pill">
+                <i class="bi bi-cpu me-1"></i> {{ method_display }}
+              </span>
+              {% if apply_mmr %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill">
+                <i class="bi bi-shuffle me-1"></i> MMR Diversity Active (&lambda;=0.70)
+              </span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-dark border px-3 py-1 rounded-pill">
+                Direct Similarity Ranking
+              </span>
+              {% endif %}
+              <span class="badge bg-dark text-white px-3 py-1 rounded-pill">
+                <i class="bi bi-lightning-charge me-1"></i> {{ latency_ms }} ms
+              </span>
+            </div>
+
+            <h2 class="fw-bold mb-2 text-dark">Top {{ recommendations_count }} Recommended Talks</h2>
+
+            <!-- Input Signals Summary -->
+            <div class="text-secondary small">
+              {% if seed_talk %}
+              <span class="me-3 d-inline-block my-1">
+                <i class="bi bi-play-circle-fill text-danger me-1"></i>
+                <strong>Seed Talk:</strong> "{{ seed_talk.title }}" ({{ seed_talk.main_speaker }})
+              </span>
+              {% endif %}
+
+              {% if query_text %}
+              <span class="me-3 d-inline-block my-1">
+                <i class="bi bi-chat-left-quote-fill text-primary me-1"></i>
+                <strong>Curiosity Prompt:</strong> "{{ query_text|truncatechars:70 }}"
+              </span>
+              {% endif %}
+
+              {% if selected_tags %}
+              <span class="me-3 d-inline-block my-1">
+                <i class="bi bi-tags-fill text-success me-1"></i>
+                <strong>Topic Themes:</strong> {% for t in selected_tags %}<span class="badge bg-white text-dark border me-1 rounded-pill">#{{ t }}</span>{% endfor %}
+              </span>
+              {% endif %}
+
+              {% if used_saved_profile %}
+              <span class="d-inline-block my-1">
+                <i class="bi bi-bookmark-heart-fill text-danger me-1"></i>
+                <strong>Profile Bias:</strong> Grounded in {{ liked_talk_ids_count }} saved library talks
+              </span>
+              {% endif %}
+            </div>
           </div>
 
-          <h2 class="fw-bold mb-2">Top {{ recommendations_count }} Recommended Talks</h2>
-
-          <!-- Input Signals Summary -->
-          <div class="text-secondary small">
-            {% if seed_talk %}
-            <span class="me-3 d-inline-block my-1">
-              <i class="bi bi-play-circle-fill text-danger me-1"></i>
-              <strong>Seed Talk:</strong> "{{ seed_talk.title }}" ({{ seed_talk.main_speaker }})
-            </span>
-            {% endif %}
-
-            {% if query_text %}
-            <span class="me-3 d-inline-block my-1">
-              <i class="bi bi-chat-left-quote-fill text-primary me-1"></i>
-              <strong>Curiosity Prompt:</strong> "{{ query_text|truncatechars:70 }}"
-            </span>
-            {% endif %}
-
-            {% if selected_tags %}
-            <span class="me-3 d-inline-block my-1">
-              <i class="bi bi-tags-fill text-success me-1"></i>
-              <strong>Thematic Bias:</strong> {% for t in selected_tags %}<span class="badge bg-white text-dark border me-1">#{{ t }}</span>{% endfor %}
-            </span>
-            {% endif %}
-
-            {% if used_saved_profile %}
-            <span class="d-inline-block my-1">
-              <i class="bi bi-bookmark-heart-fill text-danger me-1"></i>
-              <strong>Session Bias:</strong> Grounded in {{ liked_talk_ids_count }} saved library talks
-            </span>
-            {% endif %}
+          <div class="col-lg-4 text-lg-end">
+            <a href="{% url 'recommendations:form' %}{% if seed_talk %}?talk_id={{ seed_talk.talk_id }}{% endif %}" class="btn btn-outline-dark rounded-pill px-4">
+              <i class="bi bi-sliders me-1"></i> Adjust Signals &amp; Model
+            </a>
           </div>
-        </div>
-
-        <div class="col-lg-4 text-lg-end">
-          <a href="{% url 'recommendations:form' %}{% if seed_talk %}?talk_id={{ seed_talk.talk_id }}{% endif %}" class="btn btn-outline-dark">
-            <i class="bi bi-sliders me-1"></i> Adjust Signals & Model
-          </a>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- Recommendations List -->
-  {% if recommendations %}
-  <div class="row g-4 mb-5">
-    {% for rec in recommendations %}
-    <div class="col-12">
-      <div class="card border-0 shadow-sm rounded-3 bg-white p-3 p-md-4 card-recommendation-item">
-        <div class="row g-3">
-          <!-- Rank & Match Visual Progress Column -->
-          <div class="col-lg-2 col-md-3 col-12 d-flex flex-column align-items-center justify-content-center text-center border-end-md pb-3 pb-md-0">
-            <span class="badge rounded-circle bg-dark text-white fs-5 mb-2 d-none d-md-inline-flex align-items-center justify-content-center shadow-xs" style="width: 44px; height: 44px;">
-              {{ forloop.counter }}
-            </span>
-            
-            <div class="w-100 px-2 text-center">
-              <span class="fw-bold fs-5 text-dark">{{ rec.match_pct }}%</span>
-              <span class="text-muted small d-block">Match Quality</span>
-              
-              <!-- Match Bar Fill -->
-              <div class="match-bar-track">
-                <div class="match-bar-fill {% if rec.match_pct >= 70 %}match-fill-high{% elif rec.match_pct >= 45 %}match-fill-mid{% else %}match-fill-low{% endif %}" style="width: {{ rec.match_pct }}%;"></div>
-              </div>
-            </div>
+    <!-- Recommendations List -->
+    {% if recommendations %}
+    <div class="row g-4 mb-5">
+      {% for rec in recommendations %}
+      <div class="col-12">
+        <div class="card border-0 shadow-sm bg-white p-3 p-md-4 card-recommendation-item">
+          <div class="row g-3 g-md-4 align-items-stretch">
+            <!-- Rank & Match Visual Progress Column -->
+            <div class="col-lg-2 col-md-3 col-12 d-flex flex-column align-items-center justify-content-center text-center border-end-md pb-3 pb-md-0">
+              <span class="badge rounded-circle bg-dark text-white fs-5 mb-2 d-inline-flex align-items-center justify-content-center shadow-xs" style="width: 44px; height: 44px;">
+                {{ forloop.counter }}
+              </span>
 
-            <div class="mt-3 text-muted small" style="font-size: 0.72rem;">
-              <div>Raw Score: <span class="fw-semibold text-dark">{{ rec.score }}</span></div>
-              <div class="mt-1"><i class="bi bi-clock me-1"></i>{{ rec.duration_minutes }} min</div>
-              <div><i class="bi bi-eye me-1"></i>{{ rec.views_formatted }}</div>
-            </div>
-          </div>
+              <div class="w-100 px-2 text-center">
+                <span class="fw-bold fs-4 text-dark">{{ rec.match_pct }}%</span>
+                <span class="text-muted small d-block">Match Score</span>
 
-          <!-- Main Content Column -->
-          <div class="col-lg-7 col-md-6 col-12">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-light text-dark border">{{ rec.event }}</span>
-              {% if rec.published_year %}<span class="text-muted small">{{ rec.published_year }}</span>{% endif %}
-            </div>
-
-            <h4 class="fw-bold mb-1">
-              <a href="{% url 'talks:detail' rec.talk_id %}" class="text-dark text-decoration-none hover-danger">
-                {{ rec.title }}
-              </a>
-            </h4>
-
-            <div class="text-secondary small fw-medium mb-2">
-              <i class="bi bi-person me-1"></i> {{ rec.main_speaker }}
-            </div>
-
-            <p class="text-secondary small mb-3 leading-relaxed">
-              {{ rec.description }}
-            </p>
-
-            <!-- Explanation & Multi-Signal Score Breakdown Box -->
-            <div class="explanation-box">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                <span class="explanation-title"><i class="bi bi-lightbulb-fill text-warning me-1"></i>Recommendation Rationale:</span>
-                <div class="d-flex flex-wrap gap-1">
-                  {% if rec.explanation.tfidf_score is not None %}
-                  <span class="badge bg-white text-secondary border px-2 py-1" title="Lexical TF-IDF keyword overlap">
-                    TF-IDF: <strong>{{ rec.explanation.tfidf_score }}</strong>
-                  </span>
-                  {% endif %}
-                  {% if rec.explanation.semantic_score is not None %}
-                  <span class="badge bg-white text-primary border px-2 py-1" title="Sentence-BERT 384d semantic similarity">
-                    S-BERT: <strong>{{ rec.explanation.semantic_score }}</strong>
-                  </span>
-                  {% endif %}
-                  {% if rec.explanation.collaborative_score is not None %}
-                  <span class="badge bg-white text-success border px-2 py-1" title="Collaborative filtering preference strength">
-                    CF: <strong>{{ rec.explanation.collaborative_score }}</strong>
-                  </span>
-                  {% endif %}
+                <!-- Match Bar Fill -->
+                <div class="match-bar-track">
+                  <div class="match-bar-fill {% if rec.match_pct >= 70 %}match-fill-high{% elif rec.match_pct >= 45 %}match-fill-mid{% else %}match-fill-low{% endif %}" style="width: {{ rec.match_pct }}%;"></div>
                 </div>
               </div>
-              <div class="small text-muted">{{ rec.explanation.rationale }}</div>
-              {% if rec.explanation.shared_tags %}
-              <div class="shared-tags mt-2">
-                <span class="fw-semibold small text-dark me-1">Shared Concepts:</span>
-                {% for t in rec.explanation.shared_tags %}<span class="badge bg-white text-danger border border-danger-subtle me-1">#{{ t }}</span>{% endfor %}
-              </div>
-              {% endif %}
-            </div>
-          </div>
 
-          <!-- Actions & Feedback Column -->
-          <div class="col-lg-3 col-md-3 col-12 d-flex flex-column justify-content-between border-start-md pt-3 pt-md-0">
-            <div>
-              <span class="text-muted small d-block mb-1">Topic Tags:</span>
-              <div class="d-flex flex-wrap gap-1 mb-3">
-                {% for tag in rec.tags_preview %}
-                <a href="{% url 'talks:explore' %}?tag={{ tag|urlencode }}" class="tag-pill">#{{ tag }}</a>
-                {% endfor %}
+              <div class="mt-3 text-muted small" style="font-size: 0.74rem;">
+                <div>Raw Score: <span class="fw-semibold text-dark">{{ rec.score }}</span></div>
+                <div class="mt-1"><i class="bi bi-clock me-1"></i>{{ rec.duration_minutes }} min</div>
+                <div><i class="bi bi-eye me-1"></i>{{ rec.views_formatted }}</div>
               </div>
             </div>
 
-            <!-- Feedback Group (AJAX wired) -->
-            <div class="mb-3">
-              <div class="text-muted small mb-1" style="font-size: 0.72rem;">Was this recommendation relevant?</div>
-              <div class="feedback-btn-group" id="fbGroup-{{ rec.talk_id }}">
-                <button type="button" class="feedback-action-btn" onclick="submitFeedback({{ rec.talk_id }}, 'like', this)" title="Relevant recommendation">
-                  <i class="bi bi-hand-thumbs-up"></i> Helpful
+            <!-- Main Content Column -->
+            <div class="col-lg-7 col-md-6 col-12 d-flex flex-column">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-light text-dark border rounded-pill px-2">{{ rec.event }}</span>
+                {% if rec.published_year %}<span class="text-muted small">{{ rec.published_year }}</span>{% endif %}
+                {% if rec.explanation.speaker_match %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2">
+                  <i class="bi bi-person-check me-1"></i>Speaker Match
+                </span>
+                {% endif %}
+              </div>
+
+              <h4 class="fw-bold mb-1">
+                <a href="{% url 'talks:detail' rec.talk_id %}" class="text-dark text-decoration-none hover-danger">
+                  {{ rec.title }}
+                </a>
+              </h4>
+
+              <div class="text-secondary small fw-medium mb-2">
+                <i class="bi bi-person me-1"></i> {{ rec.main_speaker }}
+              </div>
+
+              <p class="text-secondary small mb-3" style="line-height: 1.6;">
+                {{ rec.description }}
+              </p>
+
+              <!-- Explanation & Multi-Signal Score Breakdown Box -->
+              <div class="explanation-box mt-auto">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                  <span class="explanation-title"><i class="bi bi-lightbulb-fill text-warning me-1"></i>Recommendation Rationale</span>
+                  <div class="d-flex flex-wrap gap-1">
+                    {% if rec.explanation.tfidf_score is not None %}
+                    <span class="badge bg-white text-secondary border px-2 py-1 rounded-pill" title="Lexical TF-IDF keyword overlap">
+                      TF-IDF: <strong>{{ rec.explanation.tfidf_score }}</strong>
+                    </span>
+                    {% endif %}
+                    {% if rec.explanation.semantic_score is not None %}
+                    <span class="badge bg-white text-primary border px-2 py-1 rounded-pill" title="Sentence-BERT 384d semantic similarity">
+                      S-BERT: <strong>{{ rec.explanation.semantic_score }}</strong>
+                    </span>
+                    {% endif %}
+                    {% if rec.explanation.collaborative_score is not None %}
+                    <span class="badge bg-white text-success border px-2 py-1 rounded-pill" title="Collaborative filtering preference strength">
+                      CF: <strong>{{ rec.explanation.collaborative_score }}</strong>
+                    </span>
+                    {% endif %}
+                    {% if rec.explanation.combined_score is not None %}
+                    <span class="badge bg-white text-dark border px-2 py-1 rounded-pill" title="Combined ranking score">
+                      Combined: <strong>{{ rec.explanation.combined_score }}</strong>
+                    </span>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="small text-muted">{{ rec.explanation.rationale }}</div>
+                {% if rec.explanation.shared_tags %}
+                <div class="shared-tags mt-2 d-flex flex-wrap align-items-center gap-1">
+                  <span class="fw-semibold small text-dark me-1">Shared Tags:</span>
+                  {% for t in rec.explanation.shared_tags %}<span class="badge bg-white text-danger border border-danger-subtle rounded-pill">#{{ t }}</span>{% endfor %}
+                </div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Actions & Feedback Column -->
+            <div class="col-lg-3 col-md-3 col-12 d-flex flex-column justify-content-between border-start-md pt-3 pt-md-0">
+              <div>
+                <div class="rec-thumb-wrap mb-3">
+                  <img
+                    src="{{ rec.thumbnail_url|default:'' }}"
+                    alt="{{ rec.title }}"
+                    loading="lazy"
+                    data-talk-thumb-id="{{ rec.talk_id }}"
+                    class="card-talk-thumb {% if not rec.thumbnail_url %}d-none{% endif %}"
+                  >
+                  <div class="card-talk-scrim"></div>
+                  <button
+                    type="button"
+                    class="card-play-overlay btn-play-talk"
+                    data-talk-id="{{ rec.talk_id }}"
+                    data-talk-title="{{ rec.title }}"
+                    data-talk-speaker="{{ rec.main_speaker }}"
+                    data-talk-url="{{ rec.url|default:'' }}"
+                    data-embed-url="{{ rec.embed_url|default:'' }}"
+                    data-detail-url="{% url 'talks:detail' rec.talk_id %}"
+                    title="Play talk inside TEDMind"
+                    aria-label="Play {{ rec.title }}"
+                  >
+                    <i class="bi bi-play-fill ms-1"></i>
+                  </button>
+                  <span class="duration-badge"><i class="bi bi-clock me-1"></i>{{ rec.duration_minutes }}m</span>
+                </div>
+
+                <span class="text-muted small d-block mb-1 fw-semibold">Topic Tags:</span>
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                  {% for tag in rec.tags_preview %}
+                  <a href="{% url 'talks:explore' %}?tag={{ tag|urlencode }}" class="tag-pill">#{{ tag }}</a>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <!-- Feedback Group (AJAX wired) -->
+              <div class="mb-3">
+                <div class="text-muted small mb-1" style="font-size: 0.72rem;">Was this recommendation relevant?</div>
+                <div class="feedback-btn-group" id="fbGroup-{{ rec.talk_id }}">
+                  <button type="button" class="feedback-action-btn" onclick="submitFeedback({{ rec.talk_id }}, 'like', this)" title="Relevant recommendation">
+                    <i class="bi bi-hand-thumbs-up"></i> Helpful
+                  </button>
+                  <button type="button" class="feedback-action-btn" onclick="submitFeedback({{ rec.talk_id }}, 'dislike', this)" title="Not relevant">
+                    <i class="bi bi-hand-thumbs-down"></i> Not quite
+                  </button>
+                </div>
+              </div>
+
+              <!-- Navigation & Evaluation Links -->
+              <div class="d-flex flex-column gap-2 mt-auto">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ted w-100 btn-play-talk"
+                  data-talk-id="{{ rec.talk_id }}"
+                  data-talk-title="{{ rec.title }}"
+                  data-talk-speaker="{{ rec.main_speaker }}"
+                  data-talk-url="{{ rec.url|default:'' }}"
+                  data-embed-url="{{ rec.embed_url|default:'' }}"
+                  data-detail-url="{% url 'talks:detail' rec.talk_id %}"
+                >
+                  <i class="bi bi-play-circle-fill me-1"></i> Play Here
                 </button>
-                <button type="button" class="feedback-action-btn" onclick="submitFeedback({{ rec.talk_id }}, 'dislike', this)" title="Not relevant">
-                  <i class="bi bi-hand-thumbs-down"></i> Not quite
-                </button>
+                <a href="{% url 'talks:detail' rec.talk_id %}" class="btn btn-sm btn-dark rounded-pill w-100">
+                  <i class="bi bi-info-circle me-1"></i> View Details
+                </a>
+                <a href="{% url 'recommendations:evaluate' %}?talk_id={{ rec.talk_id }}&query_talk_id={{ seed_talk.talk_id|default:'' }}&query_text={{ query_text|urlencode }}&method={{ method }}&rank={{ forloop.counter }}" class="btn btn-sm btn-outline-success rounded-pill w-100" title="Provide scientific human evaluation rating">
+                  <i class="bi bi-clipboard-check me-1"></i> Evaluate Quality
+                </a>
+                {% if rec.url %}
+                <a href="{{ rec.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger rounded-pill w-100">
+                  <i class="bi bi-box-arrow-up-right me-1"></i> Watch on TED.com
+                </a>
+                {% endif %}
+                <a href="{% url 'talks:toggle_save' rec.talk_id %}" class="btn btn-sm btn-outline-secondary rounded-pill w-100 btn-save-talk">
+                  <i class="bi {% if rec.talk_id in saved_talk_ids %}bi-bookmark-fill text-danger{% else %}bi-bookmark{% endif %} me-1"></i>
+                  <span class="btn-save-text">{% if rec.talk_id in saved_talk_ids %}Saved{% else %}Save Talk{% endif %}</span>
+                </a>
               </div>
-            </div>
-
-            <!-- Navigation & Evaluation Links -->
-            <div class="d-flex flex-column gap-2 mt-auto">
-              <a href="{% url 'talks:detail' rec.talk_id %}" class="btn btn-sm btn-dark w-100">
-                <i class="bi bi-info-circle me-1"></i> View Details
-              </a>
-              <a href="{% url 'recommendations:evaluate' %}?talk_id={{ rec.talk_id }}&query_talk_id={{ seed_talk.talk_id|default:'' }}&query_text={{ query_text|urlencode }}&method={{ method }}&rank={{ forloop.counter }}" class="btn btn-sm btn-outline-success w-100" title="Provide scientific human evaluation rating">
-                <i class="bi bi-clipboard-check me-1"></i> Evaluate Quality
-              </a>
-              {% if rec.url %}
-              <a href="{{ rec.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger w-100">
-                <i class="bi bi-box-arrow-up-right me-1"></i> Watch on TED.com
-              </a>
-              {% endif %}
-              <a href="{% url 'talks:toggle_save' rec.talk_id %}" class="btn btn-sm btn-outline-secondary w-100 btn-save-talk">
-                <i class="bi {% if rec.talk_id in saved_talk_ids %}bi-bookmark-fill text-danger{% else %}bi-bookmark{% endif %} me-1"></i>
-                <span class="btn-save-text">{% if rec.talk_id in saved_talk_ids %}Saved{% else %}Save Talk{% endif %}</span>
-              </a>
             </div>
           </div>
         </div>
       </div>
+      {% endfor %}
     </div>
-    {% endfor %}
-  </div>
 
-  <!-- Bottom Query Refinement Card -->
-  <div class="card border-0 shadow-sm p-4 text-center bg-white rounded-3 mb-5">
-    <h4 class="fw-bold mb-2">Explore alternative perspectives</h4>
-    <p class="text-muted small mx-auto mb-3" style="max-width: 540px;">
-      Switch model architectures to compare lexical precision with deep transformer semantic reasoning, or adjust the MMR &lambda; slider.
-    </p>
-    <div class="d-flex justify-content-center gap-3">
-      <a href="{% url 'recommendations:form' %}" class="btn btn-ted px-4">
-        <i class="bi bi-sliders me-1"></i> Refine Signals
-      </a>
-      <a href="{% url 'talks:explore' %}" class="btn btn-outline-dark px-4">
-        <i class="bi bi-compass me-1"></i> Explore Full Catalog
-      </a>
+    <!-- Bottom Query Refinement Card -->
+    <div class="card border-0 shadow-sm p-4 text-center bg-white rounded-4 mb-4">
+      <h4 class="fw-bold mb-2">Explore alternative perspectives</h4>
+      <p class="text-muted small mx-auto mb-3" style="max-width: 540px;">
+        Switch model architectures to compare lexical precision with deep transformer semantic reasoning, or adjust the MMR &lambda; slider.
+      </p>
+      <div class="d-flex flex-wrap justify-content-center gap-3">
+        <a href="{% url 'recommendations:form' %}" class="btn btn-ted px-4">
+          <i class="bi bi-sliders me-1"></i> Refine Signals
+        </a>
+        <a href="{% url 'talks:explore' %}" class="btn btn-outline-dark rounded-pill px-4">
+          <i class="bi bi-compass me-1"></i> Explore Full Catalog
+        </a>
+      </div>
     </div>
-  </div>
 
-  {% else %}
-  <!-- Empty State -->
-  <div class="card border-0 shadow-sm p-5 text-center my-4 bg-white rounded-3">
-    <div class="text-danger mb-3"><i class="bi bi-exclamation-circle fs-1"></i></div>
-    <h4 class="fw-bold">No Recommendations Generated</h4>
-    <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
-      The engine couldn't match enough candidates for this query. Try choosing broader interest tags or select a different seed talk.
-    </p>
-    <div>
-      <a href="{% url 'recommendations:form' %}" class="btn btn-ted px-4">Return to Studio</a>
+    {% else %}
+    <!-- Empty State -->
+    <div class="card border-0 shadow-sm p-5 text-center my-4 bg-white rounded-4">
+      <div class="text-danger mb-3"><i class="bi bi-exclamation-circle fs-1"></i></div>
+      <h4 class="fw-bold">No Recommendations Generated</h4>
+      <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
+        The engine couldn't match enough candidates for this query. Try choosing broader interest tags or select a different seed talk.
+      </p>
+      <div>
+        <a href="{% url 'recommendations:form' %}" class="btn btn-ted px-4">Return to Studio</a>
+      </div>
     </div>
-  </div>
-  {% endif %}
+    {% endif %}
 
+  </div>
 </div>
 
 <script>
+function getCsrfTokenValue() {
+  const input = document.querySelector('[name=csrfmiddlewaretoken]');
+  if (input && input.value) return input.value;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const c = cookies[i].trim();
+      if (c.startsWith('csrftoken=')) {
+        return decodeURIComponent(c.substring('csrftoken='.length));
+      }
+    }
+  }
+  return '';
+}
+
 // Submit recommendation interaction via AJAX
 function submitFeedback(talkId, feedbackType, btnElement) {
   const container = document.getElementById('fbGroup-' + talkId);
-  const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]') ? document.querySelector('[name=csrfmiddlewaretoken]').value : '';
+  const csrftoken = getCsrfTokenValue();
 
   fetch('/api/interactions/record/', {
     method: 'POST',

@@ -3,7 +3,7 @@
 {% block title %}{{ talk.title }} — TEDMind{% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<div class="container-fluid px-3 px-md-4 px-xl-5 py-4">
 
   <!-- Breadcrumb -->
   <nav aria-label="breadcrumb" class="mb-3">
@@ -54,7 +54,7 @@
               <i class="bi bi-sparkles me-2"></i> Recommend Similar Talks
             </a>
             
-            <div class="d-flex gap-2 justify-content-lg-end">
+            <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
               <a href="{% url 'talks:toggle_save' talk.talk_id %}" class="btn btn-outline-light btn-save-talk">
                 <i class="bi {% if is_saved %}bi-bookmark-fill text-danger{% else %}bi-bookmark{% endif %} me-1"></i>
                 <span class="btn-save-text">{% if is_saved %}Saved in Profile{% else %}Save Talk{% endif %}</span>
@@ -146,8 +146,39 @@
       </div>
     </div>
 
-    <!-- Talk Body & Abstract -->
+    <!-- Talk Body & In-App Video Player -->
     <div class="p-4 p-md-5">
+      <!-- Embedded TED Talk Player Stage -->
+      <div id="tedDetailPlayerSection" class="mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <h5 class="fw-bold mb-0"><i class="bi bi-play-circle-fill text-danger me-2"></i>Watch TED Talk Here</h5>
+          {% if talk.url %}
+          <a href="{{ talk.url }}" target="_blank" rel="noopener noreferrer" class="small text-muted text-decoration-none">
+            Prefer external player? Open on TED.com <i class="bi bi-box-arrow-up-right ms-1"></i>
+          </a>
+          {% endif %}
+        </div>
+        <div class="ted-player-stage">
+          <div class="ratio ratio-16x9">
+            <iframe
+              id="tedDetailEmbedIframe"
+              data-talk-id="{{ talk.talk_id }}"
+              src="{{ talk_media.embed_url|default:'' }}"
+              data-embed-url="{{ talk_media.embed_url|default:'' }}"
+              title="{{ talk.title }}"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              allowfullscreen
+              loading="lazy"
+              style="border: 0;"
+            ></iframe>
+          </div>
+        </div>
+        {% if not talk_media.thumbnail_url %}
+        <!-- Trigger lazy canonical embed check for non-cached talks -->
+        <img src="" data-talk-thumb-id="{{ talk.talk_id }}" alt="" class="d-none">
+        {% endif %}
+      </div>
+
       <h5 class="fw-bold mb-3">About this Presentation</h5>
       <p class="fs-6 text-secondary leading-relaxed mb-4" style="line-height: 1.8;">
         {{ talk.description }}
@@ -211,15 +242,7 @@
       {% for item in similar_talks %}
       <div class="col-md-4">
         <div class="card-talk">
-          <div class="card-talk-banner variant-red">
-            <span class="event-badge">{{ item.event }}</span>
-            <div class="text-center">
-              <span class="score-pill bg-white text-dark shadow-sm">
-                <i class="bi bi-bullseye text-danger"></i> {{ item.match_pct }}% Match
-              </span>
-            </div>
-            <span class="duration-badge"><i class="bi bi-clock me-1"></i>{{ item.duration_minutes }}m</span>
-          </div>
+          {% include "includes/_talk_banner.html" with talk=item banner_variant="variant-red" badge_match_pct=item.match_pct %}
 
           <div class="card-talk-body">
             <h5 class="talk-title">

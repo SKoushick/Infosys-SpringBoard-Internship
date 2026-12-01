@@ -5,8 +5,8 @@
 {% block content %}
 <!-- Editorial Hero Section -->
 <section class="hero-section position-relative overflow-hidden">
-  <div class="container position-relative py-5">
-    <div class="row align-items-center g-5">
+  <div class="container-fluid px-3 px-md-4 px-xl-5 position-relative py-3 py-lg-4">
+    <div class="row align-items-center g-4 g-lg-5">
       <div class="col-lg-7">
         <div class="d-inline-flex align-items-center gap-2 px-3 py-1 mb-3 rounded-pill bg-danger bg-opacity-10 border border-danger border-opacity-20 text-danger small fw-semibold">
           <span class="spinner-grow spinner-grow-sm text-danger" role="status" style="width: 8px; height: 8px;"></span>
@@ -52,17 +52,42 @@
               <div class="p-2 rounded-circle bg-danger text-white"><i class="bi bi-stars"></i></div>
               <div>
                 <h6 class="mb-0 fw-bold">Live Discovery Engine</h6>
-                <small class="text-muted">Sub-50ms inference active</small>
+                <small class="text-light opacity-75">Sub-50ms inference active</small>
               </div>
             </div>
             <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill">Model Online</span>
           </div>
 
           <div class="p-4 text-white">
+            <div class="rec-thumb-wrap mb-3 border border-secondary border-opacity-25">
+              <img
+                src="{{ hero_talk_media.thumbnail_url|default:'' }}"
+                alt="Do schools kill creativity?"
+                data-talk-thumb-id="1"
+                class="card-talk-thumb {% if not hero_talk_media.thumbnail_url %}d-none{% endif %}"
+              >
+              <div class="card-talk-scrim"></div>
+              <button
+                type="button"
+                class="card-play-overlay btn-play-talk"
+                data-talk-id="1"
+                data-talk-title="Do schools kill creativity?"
+                data-talk-speaker="Ken Robinson"
+                data-talk-url="https://www.ted.com/talks/ken_robinson_says_schools_kill_creativity"
+                data-embed-url="{{ hero_talk_media.embed_url|default:'' }}"
+                data-detail-url="{% url 'talks:detail' 1 %}"
+                title="Play talk inside TEDMind"
+                aria-label="Play Do schools kill creativity?"
+              >
+                <i class="bi bi-play-fill ms-1"></i>
+              </button>
+              <span class="duration-badge"><i class="bi bi-clock me-1"></i>19.4m</span>
+            </div>
+
             <div class="small text-uppercase text-danger fw-bold mb-1" style="letter-spacing: 1px;">Selected Presentation</div>
             <h5 class="fw-bold mb-2">Do schools kill creativity?</h5>
             <p class="small text-secondary mb-3">Sir Ken Robinson makes an entertaining and profoundly moving case for creating an education system that nurtures creativity rather than undermining it.</p>
-            
+
             <div class="p-3 rounded-3 mb-3 bg-black bg-opacity-30 border border-secondary border-opacity-25">
               <div class="d-flex justify-content-between small mb-1">
                 <span class="text-secondary">Predicted Relevance Match</span>
@@ -73,7 +98,19 @@
               </div>
             </div>
 
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-light rounded-pill px-3 btn-play-talk"
+                data-talk-id="1"
+                data-talk-title="Do schools kill creativity?"
+                data-talk-speaker="Ken Robinson"
+                data-talk-url="https://www.ted.com/talks/ken_robinson_says_schools_kill_creativity"
+                data-embed-url="{{ hero_talk_media.embed_url|default:'' }}"
+                data-detail-url="{% url 'talks:detail' 1 %}"
+              >
+                <i class="bi bi-play-fill text-danger me-1"></i>Play Here
+              </button>
               <a href="{% url 'talks:detail' 1 %}" class="btn btn-sm btn-outline-light rounded-pill px-3">View Talk</a>
               <a href="{% url 'recommendations:results' %}?seed_talk_id=1&method=hybrid&top_k=5&apply_mmr=1" class="btn btn-sm btn-ted rounded-pill px-3">
                 <i class="bi bi-sparkles me-1"></i>Find Companions
@@ -88,22 +125,22 @@
 
 <!-- Engine Metrics Ribbon -->
 <section class="py-3 bg-white border-bottom border-light-subtle">
-  <div class="container">
+  <div class="container-fluid px-3 px-md-4 px-xl-5">
     <div class="row text-center g-3 align-items-center">
       <div class="col-md-3 col-6 border-end">
         <div class="fs-4 fw-bold text-danger">2,550</div>
         <div class="text-muted small">Curated TED Talks</div>
       </div>
       <div class="col-md-3 col-6 border-end">
-        <div class="fs-4 fw-bold text-dark">Multi-Field TF-IDF</div>
+        <div class="fs-5 fw-bold text-dark">Multi-Field TF-IDF</div>
         <div class="text-muted small">44,613 Lexical Features + Collaborative</div>
       </div>
       <div class="col-md-3 col-6 border-end">
-        <div class="fs-4 fw-bold text-dark">Sentence Transformers</div>
-        <div class="text-muted small">384-Dim MiniLM & Goal Pathways</div>
+        <div class="fs-5 fw-bold text-dark">Sentence Transformers</div>
+        <div class="text-muted small">384-Dim MiniLM &amp; Goal Pathways</div>
       </div>
       <div class="col-md-3 col-6">
-        <div class="fs-4 fw-bold text-success"><i class="bi bi-shield-check me-1"></i>Human Evaluation</div>
+        <div class="fs-5 fw-bold text-success"><i class="bi bi-shield-check me-1"></i>Human Evaluation</div>
         <div class="text-muted small">4-Metric Quality Protocol</div>
       </div>
     </div>
@@ -113,7 +150,7 @@
 <!-- Personalized Recommendations For Logged-in User (If Available) -->
 {% if personalized_talks %}
 <section class="py-5 bg-white border-bottom">
-  <div class="container">
+  <div class="container-fluid px-3 px-md-4 px-xl-5">
     <div class="d-flex justify-content-between align-items-end mb-4">
       <div>
         <div class="d-inline-flex align-items-center gap-1 text-danger small fw-bold text-uppercase mb-1">
@@ -130,11 +167,7 @@
       {% for talk in personalized_talks|slice:":3" %}
         <div class="col-lg-4 col-md-6">
           <div class="card-talk">
-            <div class="card-talk-banner variant-purple">
-              <span class="event-badge">{{ talk.event }}</span>
-              <span class="duration-badge">{{ talk.duration_minutes }}m</span>
-              <i class="bi bi-sparkles fs-1 opacity-75"></i>
-            </div>
+            {% include "includes/_talk_banner.html" with talk=talk banner_variant="variant-purple" %}
             <div class="card-talk-body">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <span class="match-badge score-high">{{ talk.match_pct }}% Match</span>
@@ -164,7 +197,7 @@
 <!-- Continue Exploring / Recently Viewed -->
 {% if recent_viewed %}
 <section class="py-4 bg-light border-bottom">
-  <div class="container">
+  <div class="container-fluid px-3 px-md-4 px-xl-5">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h6 class="fw-bold mb-0 text-muted"><i class="bi bi-clock-history me-2 text-danger"></i>Recently Viewed by You</h6>
       <span class="small text-muted">{{ recent_viewed|length }} talk{{ recent_viewed|length|pluralize }}</span>
@@ -190,7 +223,7 @@
 
 <!-- Featured TED Talks Section -->
 <section class="py-5">
-  <div class="container">
+  <div class="container-fluid px-3 px-md-4 px-xl-5">
     <div class="d-flex justify-content-between align-items-end mb-4">
       <div>
         <h6 class="text-danger text-uppercase fw-bold mb-1" style="font-size: 0.8rem; letter-spacing: 1px;">Editorial Highlights</h6>
@@ -205,13 +238,8 @@
       {% for talk in featured_talks %}
       <div class="col-lg-4 col-md-6">
         <div class="card-talk">
-          <div class="card-talk-banner {% cycle 'variant-red' 'variant-purple' 'variant-slate' %}">
-            <span class="event-badge">{{ talk.event }}</span>
-            <div class="px-3">
-              <i class="bi bi-chat-square-quote fs-2 opacity-75"></i>
-            </div>
-            <span class="duration-badge"><i class="bi bi-clock me-1"></i>{{ talk.duration_minutes }}m</span>
-          </div>
+          {% cycle 'variant-red' 'variant-purple' 'variant-slate' as card_variant silent %}
+          {% include "includes/_talk_banner.html" with talk=talk banner_variant=card_variant %}
 
           <div class="card-talk-body">
             <h5 class="talk-title">

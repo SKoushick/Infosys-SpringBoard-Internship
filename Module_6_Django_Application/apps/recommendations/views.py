@@ -10,6 +10,7 @@ from django.http import JsonResponse
 from django.contrib import messages
 
 from apps.recommendations.services import get_recommender_service
+from apps.talks.media import attach_cached_media, get_cached_talk_media
 from apps.talks.models import (
     SavedTalk,
     UserFeedback,
@@ -221,10 +222,13 @@ def recommend_results_view(request):
         "cf": "Collaborative Filtering (Item-Item & SVD)",
     }
 
+    seed_media = get_cached_talk_media(seed_talk_id, seed_talk.get("url", "")) if seed_talk else None
+
     context = {
-        "recommendations": recommendations,
+        "recommendations": attach_cached_media(recommendations),
         "recommendations_count": len(recommendations),
         "seed_talk": seed_talk,
+        "seed_media": seed_media,
         "query_text": query_text,
         "selected_tags": selected_tags,
         "used_saved_profile": use_saved_profile,
