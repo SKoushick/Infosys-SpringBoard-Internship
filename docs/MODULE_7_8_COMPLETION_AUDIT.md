@@ -120,10 +120,32 @@ Module 8 addresses the limitations of passive content discovery by structuring T
 ## 5. Final Quality Assurance & Verification Summary
 
 All verification gates have succeeded across the entire repository:
-1. **Django Test Suite:** `96/96 tests passed` in 449.667s (`python manage.py test tests`).
-2. **Pytest Core Recommender & Reproducibility Suite:** `47/47 tests passed` in 101.12s (`pytest tests -q`).
-3. **Module 5 Evaluation Pytest Suite:** `35/35 tests passed` in 39.04s (`pytest Module_5_Evaluation_Metrics/tests -q`).
-4. **Total Automated Tests:** **178/178 tests passed (100% PASS RATE)** with zero failures and zero regressions.
-5. **Database Preservation:** Verified live SQLite database (`Module_6_Django_Application/db.sqlite3`) retains all existing users, profiles, saved talks, viewing history entries, collections, and progress events. Migration `0006_humanevaluation_userinteraction.py` applied cleanly.
+1. **Django Test Suite (`cd Module_6_Django_Application; ..\venv\Scripts\python.exe manage.py test tests --verbosity=2`):** `96/96 tests passed` in `369.799s` across all 10 files (`test_accounts`: 7, `test_api`: 10, `test_interactions`: 6, `test_learning_admin`: 7, `test_learning_services`: 20, `test_module8_e2e_verification`: 3, `test_search`: 13, `test_security_and_fixes`: 12, `test_ui_integration`: 9, `test_views`: 9).
+2. **Pytest Core Recommender & Reproducibility Suite (`.\venv\Scripts\python.exe -m pytest tests -q`):** `47/47 tests passed` in `142.01s` across all 7 files (`test_artifact_reproducibility`: 2, `test_collaborative`: 7, `test_data`: 6, `test_evaluation`: 3, `test_learning`: 18, `test_recommender`: 8, `test_vectorization`: 3).
+3. **Module 5 Evaluation Pytest Suite (`.\venv\Scripts\python.exe -m pytest Module_5_Evaluation_Metrics/tests -q`):** `35/35 tests passed` in `39.40s` across all 8 files (`test_benchmark`: 3, `test_coverage_metrics`: 3, `test_diversity_metrics`: 5, `test_evaluation_dataset`: 3, `test_human_evaluation`: 7, `test_interactive_human_eval`: 3, `test_ranking_metrics`: 10, `test_robustness`: 1).
+4. **Total Automated Tests:** **178/178 tests passed (100% PASS RATE)** with zero failures and zero skipped assertions (`origin/main` `f94201b` historically held 110 tests; `test_models.py` and `test_recommendation_services.py` do not exist).
+5. **Database Preservation:** Verified live SQLite database (`Module_6_Django_Application/db.sqlite3`) retains all user accounts, profiles, saved talks, viewing history, collections, goals, and paths cleanly with Migration `0007_savedtalk_and_interaction_unique_constraints` applied (`makemigrations --check --dry-run` -> `No changes detected`, `migrate --plan` -> `No planned migration operations`).
 6. **Code Quality:** `git diff --check` reports zero whitespace errors or merge conflict markers.
-7. **Presentation & Documentation:** Master PPTX, PDF, slide preview PNGs, speaker script (DOCX & MD), and genuine application screenshots fully generated and synchronized.
+
+---
+
+## 6. Completed Features, Incomplete Scope & Reconciliation Audit
+
+### 6.1 Completed Features & Verified Implementation Files
+- **Core Recommender & Reproducibility:** `src/ted_recommender/{config.py, data.py, features.py, recommender.py, collaborative.py, learning.py}`, `scripts/{prepare_artifacts.py, verify_artifacts.py}` (`44,613`-d TF-IDF, `384`-d MiniLM embeddings, dataset fingerprint `4f3dafa046320710`, hybrid fusion + MMR $\lambda=0.70$, runtime Item-Item/SVD CF with cold-start fallback, 3-stage pedagogical calibrator `<0.35`, `0.35–0.48`, `>=0.48`).
+- **Protected Media & TED Video Playback:** `Module_6_Django_Application/apps/talks/media.py`, `templates/includes/_talk_banner.html`, `#tedPlayerModal` (`base.html`), `#tedDetailPlayerSection` (`talk_detail.html`), and player JS handlers (`static/js/tedmind.js`) — verified untouched (`0` diff lines on `media.py` and `_talk_banner.html`).
+- **8-Screen UI Showcase & Themes:** Home discovery (`Discover. Learn. Grow.`, Continue Watching, Recommended Learning Paths, Topic-Based Discovery), Explore sorting & Topic Filters sidebar, Talk Detail Share + Key Takeaways, Learning Dashboard DB stats + 3-stage legend, Saved Talks `All/To Watch/Watched`, Profile `first_name`/`last_name` + topic settings, and persistent Dark Mode (`[data-theme="dark"]`).
+- **URL Routing Verification:** Verified across `config/urls.py`, `apps/talks/urls.py` (`/`, `/explore/`, `/talks/<id>/`, `/saved/`, `/collections/<id>/`, `/learning/`, `/learning/paths/<id>/`, `/about/`), `apps/recommendations/urls.py` (`/recommendations/`, `/recommendations/results/`, `/recommendations/evaluate/`, `/recommendations/evaluation-dashboard/`), `apps/accounts/urls.py`, and `apps/api/urls.py`.
+
+### 6.2 Incomplete Features & Known Remaining Defects / Scope Limits
+- **Static Catalog Snapshot (2006–2020):** No automated web scraper synchronizes post-2020 talks.
+- **Public Dataset Lacks External User IDs:** Offline benchmark evaluation covers content/semantic/hybrid models only; runtime CF relies on in-app `UserInteraction` logs and stays in cold-start mode (`w_cf=0.0`) until interactions accumulate.
+- **Single-Annotator Offline Human Evaluation:** Static 200-record annotations (`human_relevance_annotations.csv`) were scored by one internal evaluator (`expert_evaluator_1`); multi-participant validation depends on live `/recommendations/evaluate/` submissions.
+- **Active Recall Quizzes:** Mentioned as future work only; quiz models/endpoints do not exist.
+- **Production Container Deployment:** `Dockerfile` / `docker-compose.yml` / Postgres fail-loud config exist, but `docker` CLI is unavailable on this Windows host, so container startup and remote cloud hosting remain unexecuted.
+- **No Unresolved Critical Bugs:** Django checks (`0` issues), headless Chrome CDP checks (`0` console errors, `0` JS exceptions across desktop `1440x960` and mobile `390x844`), and all `178` automated tests pass cleanly.
+
+### 6.3 Screenshot, Documentation & Presentation Consistency
+- **Screenshots:** `15` genuine authenticated/public captures (`docs/screenshots/01_home.png`–`15_mobile_home.png`) verified with Chrome CDP against an isolated scratch copy of `db.sqlite3`, while preserving November 2026 baseline images in `docs/screenshots/archive_2026_11/`. Protected pages (`Saved Library`, `Collections`, `Profile`, `Admin`, `Learning Dashboard`, `Learning Path Detail`) were captured signed in rather than as login redirects.
+- **Documentation Sync:** `README.md`, `TESTING.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `API_DOCUMENTATION.md`, `DEPLOYMENT.md`, `SECURITY.md`, `CHANGELOG.md`, `Module_6_Django_Application/README.md`, `docs/MODULE_5_EVALUATION_REPORT.md`, `docs/MODULE_7_FINAL_TECHNICAL_DOCUMENTATION.md`, and this audit report describe identical routes, frontend stack (`Bootstrap 5.3 + Vanilla JS + tedmind.css`), hybrid weights, latency numbers, and `178/178` test results.
+- **Presentation Sync:** `docs/presentation/TEDMind_Final_Presentation.{pptx,pdf}`, `TEDMind_5_Minute_Speaker_Script.{md,docx}`, and `slides_preview/slide_1.png`–`slide_10.png` match the updated UI screenshots, benchmark scorecard, honest boundaries, and `178`-test validation.

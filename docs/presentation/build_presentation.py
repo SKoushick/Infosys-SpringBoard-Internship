@@ -619,8 +619,8 @@ def build_presentation():
     
     e1_points = [
         "Hybrid Superiority: Blending lexical and semantic signals achieves highest ranking accuracy (NDCG@10 = 0.0076, MAP@10 = 0.0035).",
-        "Diversity Without Ranking Loss: MMR improves diversity from 0.5763 to 0.6953 (+20.6% boost) and catalog coverage to 54.16% with negligible NDCG delta.",
-        "Interactive Latency: All pipelines operate under 80ms across the 2,550-talk catalog (42.37 ms – 76.51 ms).",
+        "MMR Relevance–Diversity Trade-off: λ=0.70 boosts ILD@10 +20.6% (0.5763->0.6953) & coverage to 54.16%, trading -2.6% rel. NDCG@10 (-0.0002) & +25.1ms overhead.",
+        "Interactive Latency: Warmed profiler means 30.95–50.01 ms (full benchmark loop 42.37–76.51 ms across 2,550 talks).",
     ]
     for pt in e1_points:
         p = tf_e1.add_paragraph()

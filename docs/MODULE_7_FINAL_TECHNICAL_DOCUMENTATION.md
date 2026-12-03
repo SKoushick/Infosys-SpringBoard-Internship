@@ -57,7 +57,7 @@ With thousands of talks available spanning technology, science, humanities, and 
 3. **Pedagogical Complexity Profiling:** Model cognitive difficulty $[0.0, 1.0]$ across readability metrics, lexical diversity, and speaking rate to structure talks into foundational, intermediate, and specialized stages.
 4. **Zero Data Loss Progress Tracking:** Architect a dual-context progress tracker (path-associated vs. general catalog) that guarantees learner dwell time, completion, and ratings are never orphaned or erased upon path deletion.
 5. **Idempotent Telemetry Ingestion:** Implement database-backed client UUID deduplication preventing double-counted viewing increments under network retries or concurrent requests.
-6. **Sub-100ms Retrieval Latency:** Optimize sparse and dense vector algebra to execute hybrid retrieval and diversification within interactive latency bounds ($32.25\text{ ms} - 87.10\text{ ms}$).
+6. **Sub-100ms Retrieval Latency:** Optimize sparse and dense vector algebra to execute hybrid retrieval and diversification within interactive latency bounds ($30.95\text{ ms} - 50.01\text{ ms}$ warmed profiler mean in `performance_report.json`; $42.37\text{ ms} - 76.51\text{ ms}$ full 100-query benchmark loop in `benchmark_summary_table.csv`).
 
 ### 2.2 Practical & Industrial Significance
 - **Educational Streaming Platforms:** Provides universities and corporate training portals with structured self-paced pathways instead of isolated recommendation feeds.
@@ -252,10 +252,10 @@ Inspected directly from benchmark evaluation artifact `Module_5_Evaluation_Metri
 | **Hybrid Multi-Signal (No MMR)** | **0.0076** | **0.0035** | 0.0040 | 0.0073 | 0.5763 | 50.59% | 51.38 ms |
 | **Hybrid Multi-Signal + MMR ($\lambda=0.70$)** | 0.0074 | 0.0033 | 0.0040 | 0.0073 | **0.6953 (+20.6%)** | **54.16%** | 76.51 ms |
 
-**Key Empirical Insights:**
+**Key Empirical Insights (including Exact MMR Relevance–Diversity Trade-off):**
 - **Hybrid Superiority:** Multi-signal hybrid fusion achieves the highest ranking quality ($\text{NDCG@10} = 0.0076$, $\text{MAP@10} = 0.0035$), outperforming individual lexical and semantic models.
-- **MMR Diversity Impact:** Applying MMR with $\lambda=0.70$ increases Intra-List Diversity from $0.5763$ to $0.6953$ (**+20.6% improvement**) and expands catalog coverage to $54.16\%$ with a negligible $0.0002$ change in NDCG.
-- **Real-Time Latency:** All evaluated pipeline modes operate within interactive sub-100ms thresholds ($42.37\text{ ms} - 76.51\text{ ms}$ in `benchmark_summary_table.csv`).
+- **MMR Relevance vs. Diversity Trade-off ($\lambda=0.70$):** Enabling MMR re-ranking trades a small relevance decrease ($-0.0002$ / $-2.6\%$ relative on $\text{NDCG@10}$ from $0.0076 \to 0.0074$; $-0.0002$ / $-5.7\%$ relative on $\text{MAP@10}$ from $0.0035 \to 0.0033$; $+25.13\text{ ms}$ mean benchmark latency overhead for iterative pairwise similarity selection) in exchange for a **$+20.6\%$ relative Intra-List Diversity gain** ($0.5763 \to 0.6953$) and **$+3.57\text{ pp}$ catalog coverage expansion** ($50.59\% \to 54.16\%$).
+- **Real-Time Latency:** Warmed isolated query profiling (`performance_report.json`) averages $30.95\text{ ms}$ (Semantic), $33.60\text{ ms}$ (TF-IDF), $36.34\text{ ms}$ (Hybrid), and $50.01\text{ ms}$ (Hybrid+MMR); the full 100-query benchmark loop (`benchmark_summary_table.csv`, including metric bookkeeping) spans $42.37\text{ ms} - 76.51\text{ ms}$, remaining well inside interactive $<100\text{ ms}$ limits.
 
 ---
 
@@ -489,9 +489,26 @@ The TEDMind repository enforces comprehensive test coverage across all modules:
 | • *Stage C Admin Safeguard Tests* | `tests.test_learning_admin` | 7 | 7 Passed | PASS |
 | • *Module 8 E2E Lifecycle & Security* | `tests.test_module8_e2e_verification` | 3 | 3 Passed | PASS |
 | • *Audit Security, DB Constraints & Validation* | `tests.test_security_and_fixes` | 12 | 12 Passed | PASS |
-| **Core ML, CF, Reproducibility & Learning** | `pytest tests` | 47 | 47 Passed | **100% PASS** |
-| **Module 5 Evaluation Metrics** | `pytest Module_5_Evaluation_Metrics/tests` | 35 | 35 Passed | **100% PASS** |
+| **Core ML, CF, Reproducibility & Learning** | `pytest tests -q` | 47 | 47 Passed | **100% PASS** |
+| • *Data Collection, Cleaning & Alignment* | `tests/test_data.py` | 6 | 6 Passed | PASS |
+| • *TF-IDF Vectorization & SBERT Embeddings* | `tests/test_vectorization.py` | 3 | 3 Passed | PASS |
+| • *Recommender Algorithms & MMR* | `tests/test_recommender.py` | 8 | 8 Passed | PASS |
+| • *Core Evaluation Functions & CF Feasibility* | `tests/test_evaluation.py` | 3 | 3 Passed | PASS |
+| • *Pedagogical Complexity & Path Generator* | `tests/test_learning.py` | 18 | 18 Passed | PASS |
+| • *Collaborative Filtering & SVD Factorization* | `tests/test_collaborative.py` | 7 | 7 Passed | PASS |
+| • *Clean-Clone Artifact Preparation & MMR Wiring* | `tests/test_artifact_reproducibility.py` | 2 | 2 Passed | PASS |
+| **Module 5 Evaluation Metrics** | `pytest Module_5_Evaluation_Metrics/tests -q` | 35 | 35 Passed | **100% PASS** |
+| • *Ranking & Relevance Metrics* | `tests/test_ranking_metrics.py` | 10 | 10 Passed | PASS |
+| • *Diversity & Novelty Metrics* | `tests/test_diversity_metrics.py` | 5 | 5 Passed | PASS |
+| • *Coverage & Distribution Metrics* | `tests/test_coverage_metrics.py` | 3 | 3 Passed | PASS |
+| • *Benchmark & Pipeline Runner* | `tests/test_benchmark.py` | 3 | 3 Passed | PASS |
+| • *Dataset & Ground Truth Auditing* | `tests/test_evaluation_dataset.py` | 3 | 3 Passed | PASS |
+| • *Offline Human Evaluation Metrics* | `tests/test_human_evaluation.py` | 7 | 7 Passed | PASS |
+| • *Interactive Human Evaluation Analysis* | `tests/test_interactive_human_eval.py` | 3 | 3 Passed | PASS |
+| • *Boundary Stress & Robustness* | `tests/test_robustness.py` | 1 | 1 Passed | PASS |
 | **Total Automated Repository Suite** | — | **178 Tests** | **178 Passed** | **100% PASS** |
+
+> *Branch Reconciliation Note:* Historical `main` (`f94201b`) contained 110 test methods across an earlier subset of files; `feature/phase2-learning-platform` expanded coverage to all 178 verified tests across the 25 active test modules above (`test_models.py` and `test_recommendation_services.py` do not exist in this repository).
 
 ---
 
@@ -537,7 +554,8 @@ $$\text{Foundational} \xrightarrow{\text{lexical \& pace escalation}} \text{Inte
 3. **SQLite Single-Writer Concurrency:** While SQLite WAL mode and exponential retry loops handle concurrent access effectively in single-node settings, high-concurrency production deployments should transition to PostgreSQL for row-level locking (`SELECT FOR UPDATE`).
 4. **Single-Annotator Offline Human Review vs Live Study:** The static 200-record offline graded set was scored by a single internal evaluator (`expert_evaluator_1`); broader multi-participant validation is collected incrementally via the live `/recommendations/evaluate/` harness.
 
-### 13.2 Future Horizons
-- **Dynamic Catalog Ingestion:** Automated ingestion pipelines to scrape and vectorize contemporary TED Talks continuously.
-- **Cognitive Load Modeling:** Integration of interactive quiz assessments and active recall checks at curriculum stage boundaries.
-- **Production Scaling:** Migration of SQLite to PostgreSQL with Redis cache layers for vector dot products.
+### 13.2 Future Horizons (Distinct From Completed Module 8 Features)
+Module 8's calibrated three-stage progression (`Foundational`, `Intermediate`, `Specialized`), adaptive next-talk sequencing, idempotent heartbeats, completion triggers, and safe path-deletion merges are **already implemented and verified**. Distinct unimplemented enhancements reserved for future work include:
+- **Dynamic Catalog Ingestion:** Automated pipelines to ingest and vectorize post-2020 TED Talks continuously.
+- **Interactive Quiz & Active Recall Checks:** Stage-boundary comprehension quizzes (not implemented in the current database schema or views).
+- **Cloud PostgreSQL & Redis Hosting:** Migrating local SQLite development execution to hosted multi-worker PostgreSQL + Redis vector caching using the validated `Dockerfile` and `docker-compose.yml`.

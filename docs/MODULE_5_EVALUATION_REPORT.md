@@ -17,7 +17,7 @@ Rather than relying on superficial accuracy claims or unexecuted scripts, this m
 3. **Defensible Ground-Truth Preparation:** Transparent parsing and catalogue membership validation of TED editorial `related_talks`. Out of 2,550 catalogue talks, 2,544 have valid related-talk references; 1,754 invalid out-of-catalogue references and 10 self-references were strictly sanitized.
 4. **Unified Strict Fair Benchmarking:** All four recommendation strategies—**TF-IDF Content-Based**, **Sentence-BERT Semantic**, **Hybrid Multi-Signal**, and **Hybrid Multi-Signal with MMR**—were evaluated under strictly identical evaluation conditions (same 100 stratified queries, same catalogue, same exclusion rules). Every model evaluated 100/100 queries; strict fair comparison verification passed.
 5. **Rigorous Robustness & Boundary Stress Suite:** 12 automated checks covering unknown IDs, missing transcripts, empty search queries, extreme text lengths, non-existent filter tags, extreme $K$, cold start, and multiple liked talks passed with $100\%$ resilience ($12/12$ PASS).
-6. **Performance & Profiling:** Offline model loading and online per-query latency were strictly isolated with warmups and repeated trials. Mean per-query latency ranges from $32.25\text{ ms}$ (TF-IDF) to $81.12\text{ ms}$ (Hybrid + MMR), well within the $<100\text{ ms}$ real-time interactive threshold.
+6. **Performance & Profiling:** Offline model loading and online per-query latency were strictly isolated (`performance_report.json`: $30.95\text{ ms}$ Semantic to $50.01\text{ ms}$ Hybrid+MMR, loading artifacts in $0.875\text{ s}$ with $+25.44\text{ MB}$ RAM delta), while the end-to-end 100-query benchmark loop (`benchmark_summary_table.csv`) spans $42.37\text{ ms}$ to $76.51\text{ ms}$ within the $<100\text{ ms}$ interactive threshold.
 7. **Human Relevance Framework:** A 4-point graded relevance framework (0 = Not Relevant, 1 = Slightly Relevant, 2 = Relevant, 3 = Highly Relevant) evaluates 200 candidate records across 10 sample queries and 4 models (`human_relevance_annotations.csv`), reconciled into both `human_evaluation_status.json` and `human_evaluation_report.json` with single-annotator (`expert_evaluator_1`) disclosure.
 8. **Automated Verification:** **178 automated unit and integration tests** pass across the repository (47 core ML/reproducibility, 35 Module 5 evaluation, 96 Django web/API/security).
 
@@ -179,7 +179,7 @@ The unified benchmark was executed across **100 deterministically sampled evalua
 | **Unique Talks Recommended** | 1,323 | 1,249 | 1,290 | **1,381** |
 | **Novelty (Self-Info Bits)** | **11.8556** | 11.8498 | 11.8411 | 11.8487 |
 | **Gini Exposure Index** | 0.7289 | 0.7490 | 0.7381 | **0.7124** |
-| **Mean Latency (ms)** | **32.25 ms** | 35.13 ms | 55.44 ms | 81.12 ms |
+| **Mean Latency (ms)** | 68.84 ms | **42.37 ms** | 51.38 ms | 76.51 ms |
 | **List Integrity (Clean Rate)** | 100% | 100% | 100% | 100% |
 | **Fair Verification Status** | **PASS** | **PASS** | **PASS** | **PASS** |
 
@@ -195,28 +195,27 @@ The unified benchmark was executed across **100 deterministically sampled evalua
 - **Intra-List Diversity:** Enabling MMR ($\lambda = 0.70$) on the Hybrid recommender increased Intra-List Diversity from **$0.5763$ to $0.6953$**—an immediate **$+20.6\%$ relative gain in recommendation variety**.
 - **Topic Entropy:** Topic Shannon Entropy increased from $0.9362$ to $0.9504$, confirming that recommendations cover broader themes rather than fixating on a single tag.
 - **Catalogue Coverage:** MMR expanded total unique talks recommended across 100 queries from $1,290$ to **$1,381$ talks** ($+91$ additional unique talks), reaching **$54.16\%$ catalogue coverage**.
-- **Accuracy Preservation:** The diversity gain came with virtually zero sacrifice in ranking quality (NDCG@10 remained virtually identical: $0.0076$ vs $0.0074$; HitRate@10 remained $0.0400$).
+- **MMR Relevance–Diversity Trade-off:** The $+20.6\%$ ILD@10 gain and $+3.57\text{ pp}$ coverage expansion come with a small editorial-proxy relevance trade-off ($-0.0002$ / $-2.6\%$ relative on NDCG@10 from $0.0076 \to 0.0074$; $-0.0002$ / $-5.7\%$ relative on MAP@10 from $0.0035 \to 0.0033$, while HitRate@10 holds at $0.0400$) plus $+25.13\text{ ms}$ benchmark latency overhead ($51.38 \to 76.51\text{ ms}$).
 
 ### 9.3 Latency & Operational Efficiency
-- **TF-IDF Content-Based:** Highly efficient at **$32.25\text{ ms}$** using sparse CSR matrix dot products.
-- **Sentence-BERT Semantic:** Fast at **$35.13\text{ ms}$** per query due to optimized matrix-vector dot products over pre-normalized dense $(2550 \times 384)$ embeddings.
-- **Hybrid Multi-Signal + MMR:** Average latency of **$81.12\text{ ms}$**. Because our Phase 1 MMR implementation eliminated full-catalog densification, MMR operates incrementally in $O(K \cdot N_{\text{cand}})$, executing in well under the $100\text{ ms}$ real-time threshold.
+- **Warmed Profiler (`performance_report.json`):** Isolated query timing with 3 warmups and 10 repeated trials reports mean latencies of **$30.95\text{ ms}$** (Sentence-BERT Semantic), **$33.60\text{ ms}$** (TF-IDF Content-Based), **$36.34\text{ ms}$** (Hybrid No MMR), and **$50.01\text{ ms}$** (Hybrid + MMR).
+- **End-to-End 100-Query Benchmark (`benchmark_summary_table.csv`):** Full evaluation loop timings measure **$42.37\text{ ms}$** (Semantic), **$51.38\text{ ms}$** (Hybrid No MMR), **$68.84\text{ ms}$** (TF-IDF), and **$76.51\text{ ms}$** (Hybrid + MMR). Sparse MMR computes $O(K \cdot N_{\text{cand}})$ iteratively without full-catalog densification, keeping latency well below $100\text{ ms}$.
 
 ---
 
 ## 10. Performance Profiling Breakdown
 
-Profiling was conducted using `RecommenderPerformanceProfiler` in isolated trials with 3 warmup queries and 10 timed iterations per talk:
+Profiling was conducted using `RecommenderPerformanceProfiler` in isolated trials with 3 warmup queries and 10 timed iterations per query (inspected from `performance_report.json`):
 
 | Component | Measurement | Units | Verdict |
 |---|:---:|:---:|:---:|
-| **Offline Vectorizer & Matrix Load Time** | 2.84 | seconds | Negligible one-time startup cost |
-| **Process RAM Before Artifact Loading** | 248.5 | MB | Baseline Python process |
-| **Process RAM After Artifact Loading** | 312.8 | MB | All TF-IDF & dense embeddings resident |
-| **Net Artifact Memory Footprint** | 64.3 | MB | Extremely lightweight for production |
-| **Throughput (TF-IDF)** | 31.0 | queries / sec | High throughput |
-| **Throughput (Semantic)** | 28.5 | queries / sec | High throughput |
-| **Throughput (Hybrid + MMR)** | 12.3 | queries / sec | Interactive-ready |
+| **Offline Vectorizer & Matrix Load Time** | 0.875 | seconds | Negligible one-time startup cost |
+| **Process RAM Before Artifact Loading** | 380.24 | MB | Baseline Python process |
+| **Process RAM After Artifact Loading** | 405.68 | MB | All TF-IDF & dense embeddings resident |
+| **Net Artifact Memory Footprint** | 25.44 | MB | Extremely lightweight for production |
+| **Throughput (TF-IDF)** | 29.8 | queries / sec | High throughput (`33.60 ms` mean) |
+| **Throughput (Semantic)** | 32.3 | queries / sec | High throughput (`30.95 ms` mean) |
+| **Throughput (Hybrid + MMR)** | 20.0 | queries / sec | Interactive-ready (`50.01 ms` mean) |
 
 ---
 
@@ -346,7 +345,7 @@ python -m pytest tests Module_5_Evaluation_Metrics/tests -q
 | **Fair Unified Benchmarking** | **PASS** | All 4 models evaluated under identical conditions across 100 queries; 100/100 queries each; fair comparison verified. |
 | **MMR Re-Ranking Impact** | **PASS** | Empirically verified: MMR increases Intra-List Diversity from $0.5763$ to $0.6953$ ($+20.6\%$) and Coverage from $50.59\%$ to $54.16\%$. |
 | **System Robustness** | **PASS** | 12/12 stress cases passed in `robustness_report.json` with zero unhandled exceptions. |
-| **Performance Profiling** | **PASS** | Mean per-query latency: $32.3\text{ ms}$ (TF-IDF) to $81.1\text{ ms}$ (Hybrid+MMR); RAM footprint: $64.3\text{ MB}$. |
+| **Performance Profiling** | **PASS** | Warmed profiler (`performance_report.json`): $30.95\text{ ms} - 50.01\text{ ms}$, $+25.44\text{ MB}$ RAM; full benchmark loop (`benchmark_summary_table.csv`): $42.37\text{ ms} - 76.51\text{ ms}$. |
 | **Human Relevance Framework** | **PASS** | 200/200 graded records evaluated from `human_relevance_annotations.csv`; reconciled into `human_evaluation_status.json` & `human_evaluation_report.json` with single-annotator disclosure. |
 | **Automated Test Suite** | **PASS** | **178 total tests passing** (47 core ML/reproducibility + 35 Module 5 evaluation + 96 Django web/API/security). |
 | **Documentation & Visuals** | **PASS** | 7 publication-quality plots generated; comprehensive 15-section technical report complete. |
