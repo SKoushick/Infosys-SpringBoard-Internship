@@ -48,6 +48,21 @@
   </div>
   {% endif %}
 
+  <!-- Watch Status Filters -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter saved talks by watch status">
+      <a href="{% url 'talks:saved' %}?filter=all" class="btn {% if saved_filter == 'all' or not saved_filter %}btn-dark{% else %}btn-outline-dark{% endif %} rounded-start-pill px-3">
+        All ({{ saved_count }})
+      </a>
+      <a href="{% url 'talks:saved' %}?filter=to_watch" class="btn {% if saved_filter == 'to_watch' %}btn-dark{% else %}btn-outline-dark{% endif %} px-3">
+        To Watch ({{ to_watch_count|default:0 }})
+      </a>
+      <a href="{% url 'talks:saved' %}?filter=watched" class="btn {% if saved_filter == 'watched' %}btn-dark{% else %}btn-outline-dark{% endif %} rounded-end-pill px-3">
+        Watched ({{ watched_count|default:0 }})
+      </a>
+    </div>
+  </div>
+
   {% if saved_talks %}
   <div class="row g-4">
     {% for talk in saved_talks %}
@@ -56,6 +71,14 @@
         {% include "includes/_talk_banner.html" with talk=talk banner_variant="variant-purple" %}
 
         <div class="card-talk-body">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            {% if talk.is_watched %}
+            <span class="badge bg-success-subtle text-success border rounded-pill small"><i class="bi bi-check2-circle me-1"></i>Watched</span>
+            {% else %}
+            <span class="badge bg-secondary-subtle text-secondary border rounded-pill small"><i class="bi bi-clock me-1"></i>To Watch</span>
+            {% endif %}
+            <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ talk.duration_minutes }} min</small>
+          </div>
           <h5 class="talk-title">
             <a href="{% url 'talks:detail' talk.talk_id %}">{{ talk.title }}</a>
           </h5>
@@ -80,7 +103,7 @@
                 <i class="bi bi-sparkles me-1"></i> Similar
               </a>
               <a href="{% url 'talks:detail' talk.talk_id %}" class="btn btn-sm btn-dark">
-                Details
+                {% if talk.is_watched %}Rewatch{% else %}Watch{% endif %}
               </a>
             </div>
           </div>

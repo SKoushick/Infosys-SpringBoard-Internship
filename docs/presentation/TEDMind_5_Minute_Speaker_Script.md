@@ -69,9 +69,9 @@ In the sparse lexical space, a sublinear TF-IDF vectorizer extracts 44,613 unigr
 ## Slide 6: Recommendation Engine & Diversification (Module 4)
 **Target Timing:** `2:30 – 3:15 (45 seconds)`  
 
-Module 4 blends four distinct signals into a unified hybrid score: 35% lexical TF-IDF, 45% dense Sentence-BERT, 15% taxonomy tag overlap, and 5% speaker affinity.
+Module 4 combines multi-field TF-IDF, dense Sentence-BERT similarity, runtime collaborative interaction signals when present, and additive topic interest boosts—automatically normalizing to equal 50-50 lexical-semantic weights during cold start.
 
-To solve filter bubbles, we apply Maximal Marginal Relevance with a tuned lambda of 0.70, penalizing candidate talks that are overly similar to presentations already selected. This achieves a 20.6% boost in intra-list diversity while maintaining ranking accuracy under 60-millisecond latency.
+To solve filter bubbles, we apply Maximal Marginal Relevance with a tuned lambda of 0.70, penalizing candidate talks that are overly similar to presentations already selected. This achieves a 20.6% boost in intra-list diversity while keeping query latency under 80 milliseconds.
 
 > **[Slide Transition Cue]:** *Let us examine our empirical benchmark results evaluated in Module 5.*
 
@@ -82,40 +82,40 @@ To solve filter bubbles, we apply Maximal Marginal Relevance with a tuned lambda
 
 In Module 5, we benchmarked models across 100 standardized evaluation queries. Our Hybrid model achieved the highest ranking accuracy with an NDCG@10 of 0.0076 and MAP@10 of 0.0035, outperforming standalone baselines.
 
-Introducing MMR expanded Intra-List Diversity by 20.6% to 0.6953 and catalog coverage to 54.16%. In accordance with scientific integrity, we note that ground truth is computed against TED's curated companion talk proxy, with human evaluation cataloged as pending.
+Introducing MMR expanded Intra-List Diversity by 20.6% to 0.6953 and catalog coverage to 54.16%. For scientific transparency, offline ground truth uses TED's editorial related_talks proxy, and 200 static relevance grades come from a single internal reviewer alongside our live study interface.
 
-> **[Slide Transition Cue]:** *Now, let us view how this intelligence is delivered in our production web application in Module 6.*
+> **[Slide Transition Cue]:** *Now, let us view how this intelligence works in our redesigned Module 6 web application.*
 
 ---
 
-## Slide 8: Web Application Architecture & UI (Module 6)
+## Slide 8: Web Application Architecture & UI Showcase (Module 6)
 **Target Timing:** `3:45 – 4:15 (30 seconds)`  
 
-Module 6 delivers a full-stack Django 5.2 application styled with modern Tailwind CSS, illustrated here with genuine live screenshots captured from our running server.
+Module 6 delivers a full-stack Django 5.2 application with Bootstrap 5.3, a dark navy sidebar, and persistent Light and Dark themes, shown here through fresh authenticated captures from our running server.
 
-Learners can explore all 2,550 talks, view interactive transcripts, and receive tailored recommendations via seed talks, natural queries, or themes. Guest sessions automatically migrate bookmarks upon user login, backed by strict authentication gateways and administrative safeguards.
+Learners can explore all 2,550 talks with sorting and topic filters, watch TED Talks inside the preserved in-app player, inspect Key Takeaways, and manage watched or to-watch libraries backed directly by Django ORM models.
 
-> **[Slide Transition Cue]:** *Before concluding, let us review our engineering disclosures and Module 8 progress.*
+> **[Slide Transition Cue]:** *Next, let us review Module 8 goal-oriented learning pathways and our engineering boundaries.*
 
 ---
 
-## Slide 9: Limitations, Scientific Integrity & Phase 2
+## Slide 9: Module 8 Learning Paths & Scientific Boundaries
 **Target Timing:** `4:15 – 4:45 (30 seconds)`  
 
-We maintain strict engineering transparency: collaborative filtering is accurately unsupported because public TED datasets lack individual user interaction IDs. Furthermore, similarity scores represent geometric vector distances rather than calibrated probabilities.
+In Module 8, calibrated complexity thresholds at 0.35 and 0.48 organize the 2,550 talks into 664 Foundational, 1,543 Intermediate, and 343 Specialized lessons, backed by DB dashboard analytics, idempotent heartbeats, and safe progress merging.
 
-In Module 8, we completed goal-oriented learning pathways with automated curriculum synthesis, idempotent heartbeat telemetry, and safe progress merging. Using data-driven quantile calibration at 0.35 and 0.48, all 2,550 catalog talks cleanly populate Foundational, Intermediate, and Specialized stages with verified pedagogical progression.
+We also remain transparent on boundaries: the public catalog snapshot stops at 2020 with no external user IDs for offline collaborative benchmarking, making database-driven runtime interactions essential before multi-node scaling.
 
-> **[Slide Transition Cue]:** *To summarize our journey and practical contributions in Module 7.*
+> **[Slide Transition Cue]:** *To summarize our validation and practical impact in Module 7.*
 
 ---
 
-## Slide 10: Conclusion & Practical Impact (Module 7)
+## Slide 10: Conclusion & System Validation (Module 7)
 **Target Timing:** `4:45 – 5:15 (30 seconds)`  
 
-In conclusion, TEDMind represents an end-to-end engineering achievement across all official modules and the Module 8 pathway extension. With 126 automated tests passing at a 100% rate, robust referential integrity, and complete technical documentation, we have demonstrated how recommender systems can evolve from passive entertainment feeds into intentional educational platforms.
+In conclusion, TEDMind delivers a unified platform verified across 178 passing automated tests—47 core ML, 35 evaluation, and 96 Django full-stack checks—with zero browser console errors and responsive mobile layouts.
 
-I extend my sincere gratitude to our Infosys Springboard mentors. Thank you, and I look forward to your questions.
+Everything across the application, technical report, presentation, and live screenshots reflects one consistent system. Thank you to our Infosys Springboard mentors, and I welcome your questions.
 
 > **[Slide Transition Cue]:** *End of Presentation — Q&A Session.*
 

@@ -18,7 +18,7 @@ This audit evaluates the deliverables, architecture, and verification status of 
 3. **Module 3:** Feature Engineering & Multi-Modal Vectorization (TF-IDF, SBERT, Tag Embeddings)
 4. **Module 4:** Hybrid Recommendation Engine (Content, Semantic, Collaborative Proxy, Hybrid Blending)
 5. **Module 5:** Comprehensive Evaluation Suite (MAP@K, NDCG@K, Diversity, Novelty, Latency)
-6. **Module 6:** Full-Stack Web Application (Django 5.x, SQLite, HTMX, Tailwind UI, Admin Security)
+6. **Module 6:** Full-Stack Web Application (Django 5.x, SQLite / Postgres, Bootstrap 5.3, Vanilla JS, Dark Navy Sidebar + Light/Dark Themes, Admin Security)
 7. **Module 7:** Professional Documentation, Visual Assets & Executive Review Presentation
 8. **Module 8 (Project Innovation / Phase 2):** Goal-Oriented Learning Pathways, Pedagogical Progression & Adaptive Journey Tracking
 
@@ -35,7 +35,7 @@ This audit evaluates the deliverables, architecture, and verification status of 
 | **Slide Visual Verification** | High-fidelity slide-by-slide image renders for automated visual quality control. | `docs/presentation/slides_preview/slide_1.png` - `slide_10.png` | **COMPLETE** |
 | **Speaker Script (Word)** | Professional `.docx` document formatted for 5-minute timed delivery (~685 words, 130 WPM pacing). | `docs/presentation/TEDMind_5_Minute_Speaker_Script.docx` (40 KB) | **COMPLETE** |
 | **Speaker Script (Markdown)** | Markdown version of speaker script with per-slide pacing cues, transitional bridges, and slide timing breakdowns. | `docs/presentation/TEDMind_5_Minute_Speaker_Script.md` (8.8 KB) | **COMPLETE** |
-| **Genuine UI Screenshots** | Live application screenshots captured on a running Django instance without synthetic mockups. | `docs/screenshots/01_home.png` - `08_admin.png` (8 images) | **COMPLETE** |
+| **Genuine UI Screenshots** | Live application screenshots captured on a running Django instance without synthetic mockups. | `docs/screenshots/01_home.png` – `15_mobile_home.png` (15 fresh captures + `archive_2026_11/` baseline) | **COMPLETE** |
 
 ---
 
@@ -107,7 +107,7 @@ Module 8 addresses the limitations of passive content discovery by structuring T
 - **Data Collection via Django:** `UserInteraction` model captures real user behavioral signals (`like` +1.0, `dislike` -1.0, `bookmark` +0.8, `watched` +0.5, 1–5 star ratings normalized to [-1, 1], and explicit recommendation feedback).
 - **Sparse Interaction Matrix:** `InteractionMatrixBuilder` compiles raw events into a `scipy.sparse.csr_matrix` (users × items) with zero data fabrication.
 - **Collaborative Recommender:** `CollaborativeRecommender` implements item-item cosine similarity on user interaction vectors with TruncatedSVD dimensionality reduction for sparse catalogs. Includes full model persistence (`save`/`load`), versioning metadata, and cold-start fallback to popularity signals.
-- **Tri-Signal Hybrid Integration:** `HybridRecommender` blends Multi-Field TF-IDF (0.30), SBERT Embeddings (0.30), Tag Overlap (0.20), and Collaborative Filtering (0.20), dynamically re-normalizing weights (TF-IDF 0.50, SBERT 0.50) when CF signals are absent for cold users or items.
+- **Tri-Signal Hybrid Integration:** `HybridRecommender` configures weights (`w_tfidf=0.40`, `w_semantic=0.40`, `w_cf=0.20`) plus bounded `user_interests` tag boosts (`<= 0.30`), dynamically re-normalizing to equal lexical-semantic weights (`0.50` / `0.50`) whenever collaborative signals are absent for cold users or cold items.
 - **Diversification & Transparency:** Post-processed with Maximal Marginal Relevance (MMR, $\lambda=0.70$) and transparent explanation cards breaking down semantic, lexical, tag, and CF scores.
 
 ### 4.2 Module 5: Interactive Human Evaluation Suite
@@ -120,10 +120,10 @@ Module 8 addresses the limitations of passive content discovery by structuring T
 ## 5. Final Quality Assurance & Verification Summary
 
 All verification gates have succeeded across the entire repository:
-1. **Django Test Suite:** `88/88 tests passed` in 230.11s (`python manage.py test tests`).
-2. **Pytest Core Recommender & Reproducibility Suite:** `47/47 tests passed` in 103.35s (`pytest tests -q`).
-3. **Module 5 Evaluation Pytest Suite:** `35/35 tests passed` in 47.28s (`pytest Module_5_Evaluation_Metrics/tests -q`).
-4. **Total Automated Tests:** **170/170 tests passed (100% PASS RATE)** with zero failures and zero regressions.
+1. **Django Test Suite:** `96/96 tests passed` in 449.667s (`python manage.py test tests`).
+2. **Pytest Core Recommender & Reproducibility Suite:** `47/47 tests passed` in 101.12s (`pytest tests -q`).
+3. **Module 5 Evaluation Pytest Suite:** `35/35 tests passed` in 39.04s (`pytest Module_5_Evaluation_Metrics/tests -q`).
+4. **Total Automated Tests:** **178/178 tests passed (100% PASS RATE)** with zero failures and zero regressions.
 5. **Database Preservation:** Verified live SQLite database (`Module_6_Django_Application/db.sqlite3`) retains all existing users, profiles, saved talks, viewing history entries, collections, and progress events. Migration `0006_humanevaluation_userinteraction.py` applied cleanly.
 6. **Code Quality:** `git diff --check` reports zero whitespace errors or merge conflict markers.
 7. **Presentation & Documentation:** Master PPTX, PDF, slide preview PNGs, speaker script (DOCX & MD), and genuine application screenshots fully generated and synchronized.

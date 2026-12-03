@@ -24,6 +24,106 @@
     </div>
   </div>
 
+  <!-- Real Database Learning Statistics Row -->
+  {% if dashboard_stats %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="text-muted small fw-semibold">Talks Watched</div>
+        <div class="fs-3 fw-bold text-dark mt-1">{{ dashboard_stats.talks_watched_count }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="text-muted small fw-semibold">Saved Talks</div>
+        <div class="fs-3 fw-bold text-danger mt-1">{{ dashboard_stats.saved_talks_count }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="text-muted small fw-semibold">Completed Paths</div>
+        <div class="fs-3 fw-bold text-success mt-1">{{ dashboard_stats.completed_paths_count }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="text-muted small fw-semibold">Tracked Learning Time</div>
+        <div class="fs-3 fw-bold text-primary mt-1">{{ dashboard_stats.total_learning_minutes }} <span class="fs-6 text-muted">min</span></div>
+      </div>
+    </div>
+  </div>
+
+  {% if dashboard_stats.topic_interests or dashboard_stats.recent_activity %}
+  <div class="row g-3 mb-4">
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0"><i class="bi bi-tags text-danger me-1"></i>Your Topic Interests</h6>
+          <a href="{% url 'accounts:profile' %}" class="small text-decoration-none">Edit</a>
+        </div>
+        {% if dashboard_stats.topic_interests %}
+        <div class="d-flex flex-wrap gap-1">
+          {% for topic in dashboard_stats.topic_interests %}
+          <a href="{% url 'talks:explore' %}?tag={{ topic|urlencode }}" class="tag-pill">#{{ topic }}</a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No topic interests followed yet. <a href="{% url 'accounts:onboarding' %}">Choose topics</a>.</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <h6 class="fw-bold mb-2"><i class="bi bi-clock-history text-danger me-1"></i>Recent Learning Activity</h6>
+        {% if dashboard_stats.recent_activity %}
+        <div class="list-group list-group-flush small">
+          {% for act in dashboard_stats.recent_activity %}
+          <a href="{% url 'talks:detail' act.talk_id %}" class="list-group-item list-group-item-action px-0 py-1 d-flex justify-content-between align-items-center border-0">
+            <span class="text-truncate me-2 fw-medium">{{ act.title }} <span class="text-muted">({{ act.main_speaker }})</span></span>
+            <span class="text-muted flex-shrink-0">{{ act.viewed_at|date:"M d" }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">Watch any talk to record recent activity.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  <!-- Module 8 Pedagogical Stage Calibration Legend -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-xs rounded-4 p-3 bg-white h-100 border-start border-4 border-success">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-bold text-dark">1. Foundational</span>
+          <span class="badge bg-success-subtle text-success rounded-pill">Complexity &lt; 0.35</span>
+        </div>
+        <div class="small text-muted">664 catalog talks (26.0%) &bull; Accessible intuition &amp; core concepts.</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-xs rounded-4 p-3 bg-white h-100 border-start border-4 border-primary">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-bold text-dark">2. Intermediate</span>
+          <span class="badge bg-primary-subtle text-primary rounded-pill">0.35 &ndash; 0.48</span>
+        </div>
+        <div class="small text-muted">1,543 catalog talks (60.5%) &bull; Applied frameworks &amp; domain depth.</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-xs rounded-4 p-3 bg-white h-100 border-start border-4 border-danger">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-bold text-dark">3. Specialized</span>
+          <span class="badge bg-danger-subtle text-danger rounded-pill">Complexity &ge; 0.48</span>
+        </div>
+        <div class="small text-muted">343 catalog talks (13.5%) &bull; Technical depth &amp; rapid pacing.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Active Pathways Section -->
   <div class="row mb-4">
     <div class="col-12">
@@ -90,10 +190,10 @@
 
               <div class="d-flex align-items-center justify-content-between pt-2 border-top">
                 <span class="small text-muted">
-                  <i class="bi bi-clock me-1"></i>{{ item.path.items.count }} talks curated
+                  <i class="bi bi-clock me-1"></i>{{ item.talk_count|default:item.path.items.count }} talks &bull; ~{{ item.estimated_minutes|default:"0" }} min
                 </span>
                 <a href="{% url 'talks:path_detail' item.path.id %}" class="btn btn-outline-dark btn-sm rounded-pill px-3">
-                  View Roadmap <i class="bi bi-arrow-right ms-1"></i>
+                  {% if item.progress and item.progress.overall_completion_percent >= 100 %}Review Completed{% elif item.progress and item.progress.completed_count > 0 or item.progress and item.progress.total_dwell_seconds > 0 %}Continue Learning{% else %}Start Learning{% endif %} <i class="bi bi-arrow-right ms-1"></i>
                 </a>
               </div>
             </div>

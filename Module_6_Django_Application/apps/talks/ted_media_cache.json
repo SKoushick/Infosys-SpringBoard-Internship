@@ -594,5 +594,273 @@
   "1942": {
     "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/fbada01990f86f5afa850cc23a0259fec091f929_2880x1620.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
     "embed_url": "https://embed.ted.com/talks/fei_fei_li_how_we_re_teaching_computers_to_understand_pictures"
+  },
+  "20": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/4bc5b29c-6074-480b-9681-b9bc2a63e277/JimmyWales_2005G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jimmy_wales_the_birth_of_wikipedia"
+  },
+  "52": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/c5adf797-7de4-4bf0-9699-6a67446869ff/BjornLomborg_2005-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/bjorn_lomborg_global_priorities_bigger_than_climate_change"
+  },
+  "58": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/137_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/charles_leadbeater_the_era_of_open_innovation"
+  },
+  "21": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/228_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/richard_baraniuk_the_birth_of_the_open_source_learning_revolution"
+  },
+  "23": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/3_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/mena_trott_meet_the_founder_of_the_blog_revolution"
+  },
+  "28": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/d0690bb3573f5127b79ff97e33bedade25158e9a_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/steven_levitt_the_freakonomics_of_crack_dealing"
+  },
+  "34": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/152_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/iqbal_quadir_how_mobile_phones_can_fight_poverty"
+  },
+  "35": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/154_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jacqueline_novogratz_invest_in_africa_s_own_solutions"
+  },
+  "36": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/cbb85fd640a070fdce1423ec282fff2445100563_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/sasa_vucinic_why_we_should_invest_in_a_free_press"
+  },
+  "37": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/15768953-2159-4eef-b10b-2af6a04e5b16/AshrafGhani_2005G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/ashraf_ghani_how_to_rebuild_a_broken_state"
+  },
+  "64": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/aa8103bec20c29929be19087fec1b22943a10e75_2880x1620.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/bill_clinton_my_wish_rebuilding_rwanda"
+  },
+  "38": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/1b5cb72c2fa3e58e4c268e9e37eba833b43689bb_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/burt_rutan_the_real_future_of_space_exploration"
+  },
+  "42": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/1345_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/robert_fischell_my_wish_three_unusual_medical_inventions"
+  },
+  "45": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/e87f6855a745a988c2dee9ceba6bfbd4f854a3a6_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/ray_kurzweil_the_accelerating_power_of_technology"
+  },
+  "51": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/ea4ebc40fc5c096e331ea6d2b103e8fea9878232_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/robert_neuwirth_the_hidden_world_of_shadow_cities"
+  },
+  "487": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/bbc227aa-c1cb-4a10-bf20-bcf62ed15a7a/StewartBrand_2009S-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/stewart_brand_4_environmental_heresies"
+  },
+  "1585": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/7b7cc82d-682d-4367-9b1b-8f2e36d03261/BenjaminBarber_2013G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/benjamin_barber_why_mayors_should_rule_the_world"
+  },
+  "1602": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/8e2c3251-fdfd-40a6-9261-30170217c709/JeffSpeck_2013S-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jeff_speck_the_walkable_city"
+  },
+  "998": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/048f9ea4-de6a-44c0-9612-13b8dd82f5da/AlexSteffen_2011G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/alex_steffen_the_shareable_future_of_cities"
+  },
+  "837": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/f6a9c557-11a0-4141-a906-129df424407e/MajoraCarter_2010X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/majora_carter_3_stories_of_local_eco_entrepreneurship"
+  },
+  "278": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/f8a81f2b-5974-4586-8553-9ad90cd854b5/IanDunbar_2007P-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/ian_dunbar_dog_friendly_dog_training"
+  },
+  "743": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/187887_800x600.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jason_clay_how_big_brands_can_help_save_biodiversity"
+  },
+  "2454": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/c4ee3688-8bf4-4f76-a78d-87961529273b/TedHalstead_2017-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/ted_halstead_a_climate_solution_where_all_sides_can_win"
+  },
+  "2394": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/63a33e5d-1548-4410-a1db-7f179f71ffb5/JeffKirschner_2016S-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jeff_kirschner_this_app_makes_it_fun_to_pick_up_litter"
+  },
+  "1765": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/286ee0368609169150f0eeae977aa3845f1e963c_2400x1800.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/will_potter_the_shocking_move_to_criminalize_nonviolent_protest"
+  },
+  "1356": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/652d374b-0a5f-4a27-a32c-8cb69529b5a5/MaurizioSeracini_2012G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/maurizio_seracini_the_secret_lives_of_paintings"
+  },
+  "2070": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/4f8e63a0-de9b-412c-8467-92ad4210d635/JenniferDoudna_2015G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jennifer_doudna_how_crispr_lets_us_edit_our_dna"
+  },
+  "211": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/36652_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/siegfried_woldhek_the_search_for_the_true_face_of_leonardo"
+  },
+  "1766": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/cf7d29a98470c8576d76fb122b9433596d3495b8_2400x1800.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/uri_alon_why_science_demands_a_leap_into_the_unknown"
+  },
+  "2529": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/895e4a4e-0dd6-42c8-9329-5b75a4808067/ChanceCoughenour_2016X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/chance_coughenour_how_your_pictures_can_help_reclaim_lost_history"
+  },
+  "1571": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/e01e1ec6-4539-4dc3-9c37-76bf824c3e38/MayElKhalil_2013G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/may_el_khalil_making_peace_is_a_marathon"
+  },
+  "1436": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/28cc0611-6a81-4823-b2e5-7cba29dfc3e6/JamesBGlattfelder_2012X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/james_b_glattfelder_who_controls_the_world"
+  },
+  "2375": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/956e7cfb-9d7a-419f-8e9e-2d8760610b60/SueKlebold_2016P-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/sue_klebold_my_son_was_a_columbine_shooter_this_is_my_story"
+  },
+  "122": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/12753_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jonathan_harris_the_web_s_secret_stories"
+  },
+  "913": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/af00ccd85bde0644fb664736e170904fa1ba8b24_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/roger_ebert_remaking_my_voice"
+  },
+  "859": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/6d376fb9d41aa2c397d27e3190ddc7bdb65c739e_800x600.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/bruce_feiler_the_council_of_dads"
+  },
+  "2264": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/e3d2c854-8b4a-4e43-b77c-7fdbd53c3f9d/GonzaloVilarino_2015X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/gonzalo_vilarino_how_argentina_s_blind_soccer_team_became_champions"
+  },
+  "1190": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/5f8c772d-748e-4ac0-b054-0ab535ad4124/AyahBdeir_2012U-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/ayah_bdeir_building_blocks_that_blink_beep_and_teach"
+  },
+  "231": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/65514ce9-34c1-4cb4-a482-fb60b7c9809a/RobertBallard_2008-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/robert_ballard_the_astonishing_hidden_world_of_the_deep_ocean"
+  },
+  "2191": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/10556c3c-93a6-4645-9e01-38f219f4a339/AditiGupta_2015X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/aditi_gupta_a_taboo_free_way_to_talk_about_periods"
+  },
+  "2223": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/7601a4f8-e29e-43e0-ba43-d9a4b195c27b/ShaoLanHsueh_2016-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/shaolan_the_chinese_zodiac_explained"
+  },
+  "2160": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/ee9befb1-ed9e-45a4-b532-ec5b2ada64c9/CaseyGerald_2016-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/casey_gerald_the_gospel_of_doubt"
+  },
+  "2410": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/837e0028-e5bb-480e-bf31-2214d320dcd2/PeterWeinstock_2016X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/peter_weinstock_lifelike_simulations_that_make_real_life_surgery_safer"
+  },
+  "2166": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/d24977ca-2920-4436-a0ed-a2fa4cd41922/AdamFoss_2016-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/adam_foss_a_prosecutor_s_vision_for_a_better_justice_system"
+  },
+  "283": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/ec5da9dde357d0c5db2486d704c35be8ac923b2a_2880x1620.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/einstein_the_parrot_a_talking_squawking_parrot"
+  },
+  "66": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/1996_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/james_nachtwey_my_wish_let_my_photographs_bear_witness"
+  },
+  "16": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/e3897499-5bb0-4e53-95c7-491522db1267/SirenaHuang_2006-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/sirena_huang_an_11_year_old_s_magical_violin"
+  },
+  "271": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/49376_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/kwabena_boahen_a_computer_that_works_like_the_brain"
+  },
+  "1204": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/55d3e2b1e1eab39cda812f1d03d5d0de30d8700e_800x600.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/tal_golesworthy_how_i_repaired_my_own_heart"
+  },
+  "986": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/09361291-61b5-403e-9c4a-cb58d896cad1/MarkusFischer_2011G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/markus_fischer_a_robot_that_flies_like_a_bird"
+  },
+  "1063": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/a21ba234-70ab-4932-93fb-2ca894009273/AlexanderTsiaras_2010P-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/alexander_tsiaras_conception_to_birth_visualized"
+  },
+  "2442": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/e0bcf2a3-9f82-42b7-aeaf-054d83e84d51/ElonMusk_2017-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/elon_musk_the_future_we_re_building_and_boring"
+  },
+  "216": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/5a2028327d0f131b820d1e8b042bb482ddc66db1_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/johnny_lee_free_or_cheap_wii_remote_hacks"
+  },
+  "1002": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/f6fea043-50d3-44cd-9527-8409806a2ef8/MarcoTempest_2011G-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/marco_tempest_the_magic_of_truth_and_lies_and_ipods"
+  },
+  "820": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/be91c8b5f3a0798ddca31c761674bfac9e06c970_800x600.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jason_fried_why_work_doesn_t_happen_at_work"
+  },
+  "1977": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/cf60edde3cb4303d421107d7bbce32e58f8ab9f3_2880x1620.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/roman_mars_why_city_flags_may_be_the_worst_designed_thing_you_ve_never_noticed"
+  },
+  "642": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/73dc8433e98af1f411dc3f304a5ec3532b7319c9_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/jane_mcgonigal_gaming_can_make_a_better_world"
+  },
+  "197": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/32552_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/steve_jurvetson_model_rocketry"
+  },
+  "1607": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/a1bfe132219abebc992a0ffa91c476ffebd724b2_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/steve_howard_let_s_go_all_in_on_selling_sustainability"
+  },
+  "2360": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/043e6e74-38fe-46c6-a2f6-eb60ebeb0b08/DanBricklin_2016X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/dan_bricklin_meet_the_inventor_of_the_electronic_spreadsheet"
+  },
+  "964": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/c72453fc-62b8-41ea-ad62-82feb947bff0/MayaBeiser_2011-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/maya_beiser_a_cello_with_many_voices"
+  },
+  "1661": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/6660b72d-dfd1-49c7-9f6c-0e91496a3633/LukeSyson_2013X-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/luke_syson_how_i_learned_to_stop_worrying_and_love_useless_art"
+  },
+  "15": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/225_480x360.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/nicholas_negroponte_one_laptop_per_child"
+  },
+  "804": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/210355_800x600.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/david_bismark_e_voting_without_fraud"
+  },
+  "467": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/95276_800x600.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/kevin_surace_eco_friendly_drywall"
+  },
+  "2241": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/talkstar-photos.s3.amazonaws.com/uploads/4e40806e-0688-4e4e-9eaa-33aa169bc3d8/MarwaAlAbouni_2016V-embed.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/marwa_al_sabouni_how_syria_s_architecture_laid_the_foundation_for_brutal_war"
+  },
+  "1730": {
+    "thumbnail_url": "https://pi.tedcdn.com/r/pe.tedcdn.com/images/ted/237e4fca4c363833ba519b6e806122b0295d3ac1_1600x1200.jpg?op=%5E&c=560%2C315&gravity=t&u%5Br%5D=2&u%5Bs%5D=0.5&u%5Ba%5D=0.8&u%5Bt%5D=0.03&quality=80&w=560&h=315",
+    "embed_url": "https://embed.ted.com/talks/hamish_jolly_a_shark_deterrent_wetsuit_and_it_s_not_what_you_think"
   }
 }

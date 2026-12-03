@@ -4,8 +4,11 @@ Manages dashboard, catalogue exploration, talk details, collections, and bookmar
 """
 
 import json
+import re
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError
+from django.db.models import Sum
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,6 +23,7 @@ from apps.talks.models import (
     HumanEvaluation,
     GoalPath,
     LearningGoal,
+    TalkProgress,
 )
 from apps.talks.services import (
     record_unified_feedback,
@@ -79,11 +83,65 @@ def home_view(request):
     hero_talk = service.get_talk_by_id(1)
     hero_talk_media = get_cached_talk_media(1, hero_talk.get("url", "")) if hero_talk else {"thumbnail_url": "", "embed_url": ""}
 
+    # Continue Watching (genuine in-progress TalkProgress records for signed-in users)
+    continue_watching = []
+    if request.user.is_authenticated and service.is_initialized:
+        in_prog_qs = (
+            TalkProgress.objects.filter(user=request.user, status="in_progress")
+            .order_by("-last_engaged_at")[:6]
+        )
+        seen_cw = set()
+        for prog in in_prog_qs:
+            if prog.talk_id in seen_cw:
+                continue
+            seen_cw.add(prog.talk_id)
+            t_obj = service.get_talk_by_id(prog.talk_id)
+            if t_obj:
+                entry = dict(t_obj)
+                entry["dwell_time_seconds"] = prog.dwell_time_seconds
+                entry["completion_percent"] = prog.completion_percent
+                entry["goal_path_id"] = prog.goal_path_id
+                continue_watching.append(entry)
+            if len(continue_watching) >= 4:
+                break
+
+    # Active learning paths (genuine DB GoalPaths for signed-in learners)
+    active_paths = []
+    if request.user.is_authenticated:
+        from .services import get_adaptive_path_progress
+
+        user_paths = (
+            GoalPath.objects.filter(goal__user=request.user)
+            .select_related("goal")
+            .prefetch_related("items")
+            .order_by("-updated_at")[:3]
+        )
+        for p in user_paths:
+            try:
+                prog = get_adaptive_path_progress(request.user, p.id)
+            except Exception:
+                prog = None
+            active_paths.append({
+                "goal": p.goal,
+                "path": p,
+                "progress": prog,
+                "talk_count": p.items.count(),
+            })
+
+    discover_topics = (
+        [{"name": tag, "count": cnt} for tag, cnt in service.top_tags[:8]]
+        if service.is_initialized
+        else []
+    )
+
     context = {
         "featured_talks": attach_cached_media(featured_talks),
         "popular_talks": attach_cached_media(popular_talks),
         "personalized_talks": attach_cached_media(personalized_talks),
         "recent_viewed": attach_cached_media(recent_viewed),
+        "continue_watching": attach_cached_media(continue_watching),
+        "active_paths": active_paths,
+        "discover_topics": discover_topics,
         "hero_talk": hero_talk,
         "hero_talk_media": hero_talk_media,
         "user_topics": user_topics,
@@ -95,13 +153,16 @@ def home_view(request):
 def explore_view(request):
     """
     Page 2: Explore TED Talks Catalog.
-    Provides multi-parameter search, topic filtering, speaker search, and pagination.
+    Provides multi-parameter search, topic filtering, speaker search, sorting, and pagination.
     """
     service = get_recommender_service()
 
     query = request.GET.get("q", "").strip()
     tag = request.GET.get("tag", "").strip()
     speaker = request.GET.get("speaker", "").strip()
+    sort_by = request.GET.get("sort", "relevance").strip().lower()
+    if sort_by not in ("relevance", "views", "newest", "duration"):
+        sort_by = "relevance"
 
     try:
         page = int(request.GET.get("page", 1))
@@ -117,6 +178,7 @@ def explore_view(request):
         speaker=speaker,
         page=page,
         per_page=per_page,
+        sort_by=sort_by,
     )
 
     total_pages = (total_count + per_page - 1) // per_page if total_count > 0 else 1
@@ -129,6 +191,7 @@ def explore_view(request):
             speaker=speaker,
             page=page,
             per_page=per_page,
+            sort_by=sort_by,
         )
 
     context = {
@@ -143,6 +206,7 @@ def explore_view(request):
         "query": query,
         "selected_tag": tag,
         "selected_speaker": speaker,
+        "selected_sort": sort_by,
         "top_tags": service.top_tags if hasattr(service, "top_tags") else [],
     }
     return render(request, "talks/explore.html", context)
@@ -194,10 +258,18 @@ def talk_detail_view(request, talk_id: int):
     transcript = service.get_talk_transcript(talk_id)
     talk_media = get_cached_talk_media(talk_id, talk.get("url", ""))
 
+    # Extract concise key takeaways directly from the presentation description
+    raw_desc = str(talk.get("description") or "").strip()
+    desc_sentences = [
+        s.strip() for s in re.split(r"(?<=[.!?])\s+", raw_desc) if len(s.strip()) > 12
+    ]
+    key_takeaways = desc_sentences[:3]
+
     context = {
         "talk": talk,
         "talk_media": talk_media,
         "transcript": transcript,
+        "key_takeaways": key_takeaways,
         "similar_talks": attach_cached_media(similar_talks),
         "is_saved": is_saved,
         "user_collections": user_collections,
@@ -225,28 +297,37 @@ def toggle_save_talk_view(request, talk_id: int):
         messages.error(request, "Talk not found.")
         return redirect("talks:explore")
 
-    if user:
-        saved_obj, created = SavedTalk.objects.get_or_create(
-            user=user,
-            talk_id=talk_id,
-            defaults={
-                "title": talk["title"],
-                "speaker": talk["main_speaker"],
-                "tags": ", ".join(talk["tags"][:3]),
-                "is_liked": True,
-            },
+    try:
+        if user:
+            saved_obj, created = SavedTalk.objects.get_or_create(
+                user=user,
+                talk_id=talk_id,
+                defaults={
+                    "title": talk["title"],
+                    "speaker": talk["main_speaker"],
+                    "tags": ", ".join(talk["tags"][:3]),
+                    "is_liked": True,
+                },
+            )
+        else:
+            saved_obj, created = SavedTalk.objects.get_or_create(
+                user=None,
+                session_key=session_key,
+                talk_id=talk_id,
+                defaults={
+                    "title": talk["title"],
+                    "speaker": talk["main_speaker"],
+                    "tags": ", ".join(talk["tags"][:3]),
+                    "is_liked": True,
+                },
+            )
+    except IntegrityError:
+        saved_obj = (
+            SavedTalk.objects.filter(user=user, talk_id=talk_id).first()
+            if user
+            else SavedTalk.objects.filter(user__isnull=True, session_key=session_key, talk_id=talk_id).first()
         )
-    else:
-        saved_obj, created = SavedTalk.objects.get_or_create(
-            session_key=session_key,
-            talk_id=talk_id,
-            defaults={
-                "title": talk["title"],
-                "speaker": talk["main_speaker"],
-                "tags": ", ".join(talk["tags"][:3]),
-                "is_liked": True,
-            },
-        )
+        created = False
 
     if not created:
         saved_obj.delete()
@@ -286,30 +367,58 @@ def toggle_save_talk_view(request, talk_id: int):
 
 
 def saved_talks_view(request):
-    """View saved talks and trigger multi-talk personalized recommendations."""
+    """View saved talks with watched/to-watch filtering and personalized recommendations."""
     service = get_recommender_service()
+    saved_filter = request.GET.get("filter", "all").strip().lower()
+    if saved_filter not in ("all", "watched", "to_watch"):
+        saved_filter = "all"
 
     if request.user.is_authenticated:
         saved_records = SavedTalk.objects.filter(user=request.user)
+        watched_ids = set(
+            ViewingHistory.objects.filter(user=request.user).values_list("talk_id", flat=True)
+        )
+        watched_ids.update(
+            TalkProgress.objects.filter(user=request.user, status="completed").values_list("talk_id", flat=True)
+        )
     else:
         if not request.session.session_key:
             request.session.create()
         s_key = request.session.session_key
-        saved_records = SavedTalk.objects.filter(session_key=s_key)
+        saved_records = SavedTalk.objects.filter(user__isnull=True, session_key=s_key)
+        watched_ids = set(
+            ViewingHistory.objects.filter(user__isnull=True, session_key=s_key).values_list("talk_id", flat=True)
+        )
 
-    saved_talks = []
+    all_saved = []
     for item in saved_records:
         t_data = service.get_talk_by_id(item.talk_id)
         if t_data:
-            saved_talks.append(t_data)
+            entry = dict(t_data)
+            entry["is_watched"] = t_data["talk_id"] in watched_ids
+            all_saved.append(entry)
+
+    watched_count = sum(1 for t in all_saved if t["is_watched"])
+    to_watch_count = len(all_saved) - watched_count
+
+    if saved_filter == "watched":
+        filtered_talks = [t for t in all_saved if t["is_watched"]]
+    elif saved_filter == "to_watch":
+        filtered_talks = [t for t in all_saved if not t["is_watched"]]
+    else:
+        filtered_talks = all_saved
 
     collections = []
     if request.user.is_authenticated:
         collections = Collection.objects.filter(user=request.user)
 
     context = {
-        "saved_talks": attach_cached_media(saved_talks),
-        "saved_count": len(saved_talks),
+        "saved_talks": attach_cached_media(filtered_talks),
+        "saved_count": len(all_saved),
+        "filtered_count": len(filtered_talks),
+        "watched_count": watched_count,
+        "to_watch_count": to_watch_count,
+        "saved_filter": saved_filter,
         "collections": collections,
     }
     return render(request, "talks/saved_talks.html", context)
@@ -363,17 +472,29 @@ def collection_detail_view(request, collection_id: int):
 @login_required
 @require_POST
 def add_to_collection_ajax(request):
-    """AJAX endpoint to add a talk to a collection."""
-    collection_id = request.POST.get("collection_id")
-    talk_id = request.POST.get("talk_id")
+    """AJAX endpoint to add a talk to a collection with strict ID and ownership validation."""
+    raw_col_id = request.POST.get("collection_id")
+    raw_talk_id = request.POST.get("talk_id")
 
-    if not collection_id or not talk_id:
+    if not raw_col_id or not raw_talk_id:
         return JsonResponse({"error": "Missing collection_id or talk_id"}, status=400)
+
+    try:
+        collection_id = int(raw_col_id)
+        talk_id = int(raw_talk_id)
+        if collection_id < 1 or talk_id < 1:
+            raise ValueError
+    except (ValueError, TypeError):
+        return JsonResponse({"error": "collection_id and talk_id must be positive integers"}, status=400)
+
+    service = get_recommender_service()
+    if service.is_initialized and not service.get_talk_by_id(talk_id):
+        return JsonResponse({"error": "Talk not found in catalog"}, status=404)
 
     collection = get_object_or_404(Collection, id=collection_id, user=request.user)
     item, created = CollectionItem.objects.get_or_create(
         collection=collection,
-        talk_id=int(talk_id),
+        talk_id=talk_id,
     )
     if created:
         msg = f"Added talk to '{collection.title}'."
@@ -581,6 +702,7 @@ def learning_dashboard_view(request):
             except Exception as e:
                 messages.error(request, f"Error creating learning path: {e}")
 
+    service = get_recommender_service()
     goals = LearningGoal.objects.for_user(request.user).prefetch_related("paths__items")
     goal_summaries = []
     for g in goals:
@@ -589,11 +711,68 @@ def learning_dashboard_view(request):
                 prog = get_adaptive_path_progress(request.user, p.id)
             except Exception:
                 prog = None
-            goal_summaries.append({"goal": g, "path": p, "progress": prog})
+            path_items = list(p.items.all())
+            est_minutes = 0.0
+            for it in path_items:
+                t_meta = service.get_talk_by_id(it.talk_id) if service.is_initialized else None
+                if t_meta:
+                    est_minutes += float(t_meta.get("duration_minutes") or 0.0)
+            goal_summaries.append({
+                "goal": g,
+                "path": p,
+                "progress": prog,
+                "estimated_minutes": round(est_minutes, 1),
+                "talk_count": len(path_items),
+            })
+
+    # Real user dashboard analytics calculated strictly from DB records
+    history_rows = list(ViewingHistory.objects.filter(user=request.user).order_by("-viewed_at")[:30])
+    watched_ids = {h.talk_id for h in history_rows}
+    watched_ids.update(
+        TalkProgress.objects.filter(user=request.user, status="completed").values_list("talk_id", flat=True)
+    )
+    saved_talks_stat = SavedTalk.objects.filter(user=request.user).count()
+    completed_paths_count = GoalPath.objects.filter(goal__user=request.user, status="completed").count()
+    total_dwell_seconds = (
+        TalkProgress.objects.filter(user=request.user).aggregate(total=Sum("dwell_time_seconds")).get("total")
+        or 0
+    )
+    user_topic_interests = (
+        request.user.profile.get_preferred_topics_list()
+        if hasattr(request.user, "profile")
+        else []
+    )
+    recent_activity = []
+    seen_recent = set()
+    for h in history_rows:
+        if h.talk_id in seen_recent:
+            continue
+        seen_recent.add(h.talk_id)
+        t_obj = service.get_talk_by_id(h.talk_id) if service.is_initialized else None
+        if t_obj:
+            recent_activity.append({
+                "talk_id": h.talk_id,
+                "title": t_obj["title"],
+                "main_speaker": t_obj["main_speaker"],
+                "viewed_at": h.viewed_at,
+            })
+        if len(recent_activity) >= 5:
+            break
+
+    dashboard_stats = {
+        "talks_watched_count": len(watched_ids),
+        "saved_talks_count": saved_talks_stat,
+        "completed_paths_count": completed_paths_count,
+        "total_dwell_seconds": total_dwell_seconds,
+        "total_learning_minutes": round(total_dwell_seconds / 60.0, 1),
+        "topic_interests": user_topic_interests,
+        "recent_activity": recent_activity,
+    }
 
     context = {
         "goals": goals,
         "goal_summaries": goal_summaries,
+        "dashboard_stats": dashboard_stats,
     }
     return render(request, "talks/learning_dashboard.html", context)
 

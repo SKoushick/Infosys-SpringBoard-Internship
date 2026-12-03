@@ -119,7 +119,7 @@ Once running, open your web browser at:
 
 ## 5. Running Automated Tests
 
-The application includes 88 automated Django view, search, API, learning, UI, and security test cases covering routing, search filtering, recommendation inference, CSRF enforcement, learning path completion, and deployment guards.
+The application includes 96 automated Django view, search, API, learning, UI, database constraint, and security test cases covering routing, search filtering & sorting, recommendation inference, CSRF enforcement, learning path completion, dark mode/UI showcase flows, and deployment guards.
 
 ```powershell
 cd Module_6_Django_Application
@@ -129,7 +129,7 @@ cd Module_6_Django_Application
 **Expected Output:**
 ```
 Creating test database for alias 'default'...
-Ran 88 tests
+Ran 96 tests
 
 OK
 Destroying test database for alias 'default'...

@@ -7,7 +7,7 @@
 **Author / Intern:** S Koushick  
 **Target Submission:** November 2026  
 **Status:** COMPLETE — Full Compliance (Modules 1–8 Audited, Verified, and Benchmark Validated)
-**Total Automated Tests:** 170 / 170 Passing (100% Pass Rate across Core/Reproducibility: 47, Evaluation: 35, and Web/API/Security: 88)
+**Total Automated Tests:** 178 / 178 Passing (100% Pass Rate across Core/Reproducibility: 47, Evaluation: 35, and Web/API/Security: 96)
 
 ---
 
@@ -33,9 +33,9 @@ The engineering implementation is organized across the official Infosys Springbo
 | **Module 1** | **Data Collection** | `Module_1_Data_Collection/`, `data/ted_main.csv`, `data/transcripts.csv` | Ingestion scripts, CSV validation, 2,550 talks parsed with zero missing metadata IDs. | **COMPLIANT** |
 | **Module 2** | **Data Exploration and Preprocessing** | `Module_2_Data_Exploration_Preprocessing/`, `src/ted_recommender/data.py` | 8 problem-driven EDA visualization plots, acoustic tag stripping, content soup formulation. | **COMPLIANT** |
 | **Module 3** | **Feature Engineering and Vectorization** | `Module_3_Feature_Engineering_Vectorization/`, `src/ted_recommender/features.py` | 44,613-dim TF-IDF matrix (`tfidf_matrix.npz`), 384-dim SBERT embeddings (`embeddings_sbert.npy`). | **COMPLIANT** |
-| **Module 4** | **Recommendation Engine & CF** | `Module_4_Recommendation_Engine/`, `src/ted_recommender/recommender.py`, `collaborative.py` | 5 algorithms (`tfidf`, `sbert`, `cf`, `hybrid`, `hybrid+mmr`), sparse interaction matrix, SVD factorization, 45 core tests. | **COMPLIANT** |
+| **Module 4** | **Recommendation Engine & CF** | `Module_4_Recommendation_Engine/`, `src/ted_recommender/recommender.py`, `collaborative.py` | 5 algorithms (`tfidf`, `sbert`, `cf`, `hybrid`, `hybrid+mmr`), sparse interaction matrix, SVD factorization, 47 core tests. | **COMPLIANT** |
 | **Module 5** | **Evaluation & Human Evaluation** | `Module_5_Evaluation_Metrics/`, `src/evaluation/human_evaluation.py` | 100-query benchmark run, 4-metric interactive human evaluation analysis, 35 evaluation tests. | **COMPLIANT** |
-| **Module 6** | **Web Application & UI** | `Module_6_Django_Application/`, `templates/`, `apps/talks/`, `apps/recommendations/` | Live development server validation, Evaluation Dashboard, Recommendation Studio, 62 Django tests. | **COMPLIANT** |
+| **Module 6** | **Web Application & UI** | `Module_6_Django_Application/`, `templates/`, `apps/talks/`, `apps/recommendations/` | Dark-navy sidebar UI showcase, Light/Dark themes, protected TED media/player, Evaluation & Learning Dashboards, 96 Django tests. | **COMPLIANT** |
 | **Module 7** | **Presentation and Documentation** | `docs/MODULE_7_FINAL_TECHNICAL_DOCUMENTATION.md`, `README.md` | Master technical architecture documentation, test guides, API schema, ER diagrams. | **COMPLIANT** |
 | **Module 8** | **Goal-Oriented Learning Pathways** | `src/ted_recommender/learning.py`, `apps/talks/services.py` | 3 calibrated pedagogical stages (664 Foundational, 1,543 Intermediate, 343 Specialized). | **COMPLIANT** |
 
@@ -202,9 +202,9 @@ The platform implements four recommendation modes:
    Computes dense dot product across 384-dimensional embeddings. Excels at conceptual discovery where talks share overarching philosophical themes without sharing keywords.
 
 3. **Multi-Signal Hybrid Recommender (`hybrid`):**
-   Blends lexical similarity, semantic similarity, tag Jaccard overlap, and speaker affinity:
-   $$S_{\text{hybrid}}(d, q) = w_{\text{tfidf}} S_{\text{tfidf}}(d, q) + w_{\text{sbert}} S_{\text{sbert}}(d, q) + w_{\text{tags}} S_{\text{tags}}(d, q) + w_{\text{speaker}} S_{\text{speaker}}(d, q)$$
-   *Default weights:* $w_{\text{tfidf}} = 0.35$, $w_{\text{sbert}} = 0.45$, $w_{\text{tags}} = 0.15$, $w_{\text{speaker}} = 0.05$.
+   Combines lexical TF-IDF similarity, dense Sentence-BERT similarity, incremental collaborative filtering (when active user/item interactions exist in the database), and bounded additive topical interest boosts:
+   $$S_{\text{hybrid}}(d, q) = w_{\text{tfidf}} S_{\text{tfidf}}(d, q) + w_{\text{sbert}} S_{\text{sbert}}(d, q) + w_{\text{cf}} S_{\text{cf}}(d, q) + \text{Boost}_{\text{tags}}(d, \text{interests})$$
+   *Configured defaults (`RecommenderConfig`):* $w_{\text{tfidf}} = 0.40$, $w_{\text{sbert}} = 0.40$, $w_{\text{cf}} = 0.20$ (automatically normalized to $w_{\text{tfidf}} = 0.50$, $w_{\text{sbert}} = 0.50$ during cold start when no CF signals exist), plus up to $+0.30$ additive topic-tag bonus.
 
 4. **Maximal Marginal Relevance Diversity Re-ranking (MMR):**
    To counteract recommendation monotony, candidates from the hybrid engine are re-ranked using Carbonell and Goldstein's MMR algorithm:
@@ -238,7 +238,7 @@ To prevent metric inflation and maintain scientific transparency, all metrics an
 1. **Automated Benchmark Metrics:** Empirical metrics evaluated across 100 stratified queries executed under identical parameters ($K=10$); results are inspected directly from `Module_5_Evaluation_Metrics/results/benchmarks/benchmark_summary_table.csv`.
 2. **Editorial Ground Truth Proxy:** TED.com's human-curated `related_talks` and shared topic tags serve as an automated companion proxy. This reflects editorial curation rather than live individual learner clickstreams.
 3. **Offline Graded Relevance Evaluation (Single-Annotator Internal Review):** `Module_5_Evaluation_Metrics/results/reports/human_relevance_annotations.csv` contains 200/200 graded judgments across 10 sample queries reviewed by a single internal annotator (`expert_evaluator_1`), reconciled into `human_evaluation_status.json` and `human_evaluation_report.json` (`COMPLETED_HUMAN_EVALUATION`). Explicitly disclosed as single-annotator internal review rather than multi-rater participant consensus.
-4. **Automated Test Results:** 35 automated tests executed via `pytest Module_5_Evaluation_Metrics/tests -q`, 47 core ML/reproducibility tests via `pytest tests -q`, and 88 Django web/API/security tests via `manage.py test tests` (170 total).
+4. **Automated Test Results:** 35 automated tests executed via `pytest Module_5_Evaluation_Metrics/tests -q`, 47 core ML/reproducibility tests via `pytest tests -q`, and 96 Django web/API/security tests via `manage.py test tests` (178 total).
 5. **Collaborative Filtering Scope:** Public TED datasets omit external user IDs so offline benchmarks measure content/semantic/hybrid models; runtime Item-Item + SVD collaborative filtering activates incrementally from recorded application `UserInteraction` logs with cold-start content fallback.
 6. **Geometric Similarity vs. Probability:** Cosine similarity values $[0.0, 1.0]$ represent directional geometric distance in vector space, **not** calibrated statistical probabilities of user satisfaction.
 
@@ -247,15 +247,15 @@ Inspected directly from benchmark evaluation artifact `Module_5_Evaluation_Metri
 
 | Strategy / Model | NDCG@10 | MAP@10 | Precision@10 | Recall@10 | Intra-List Diversity (ILD) | Catalog Coverage | Mean Latency |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **TF-IDF Content-Based** | 0.0063 | 0.0026 | 0.0040 | 0.0077 | 0.6851 | 51.88% | **28.96 ms** |
-| **Sentence-BERT Semantic** | 0.0053 | 0.0018 | 0.0040 | 0.0073 | 0.5597 | 48.98% | **23.64 ms** |
-| **Hybrid Multi-Signal (No MMR)** | **0.0076** | **0.0035** | 0.0040 | 0.0073 | 0.5763 | 50.59% | 34.83 ms |
-| **Hybrid Multi-Signal + MMR ($\lambda=0.70$)** | 0.0074 | 0.0033 | 0.0040 | 0.0073 | **0.6953 (+20.6%)** | **54.16%** | 51.20 ms |
+| **TF-IDF Content-Based** | 0.0063 | 0.0026 | 0.0040 | 0.0077 | 0.6851 | 51.88% | 68.84 ms |
+| **Sentence-BERT Semantic** | 0.0053 | 0.0018 | 0.0040 | 0.0073 | 0.5597 | 48.98% | **42.37 ms** |
+| **Hybrid Multi-Signal (No MMR)** | **0.0076** | **0.0035** | 0.0040 | 0.0073 | 0.5763 | 50.59% | 51.38 ms |
+| **Hybrid Multi-Signal + MMR ($\lambda=0.70$)** | 0.0074 | 0.0033 | 0.0040 | 0.0073 | **0.6953 (+20.6%)** | **54.16%** | 76.51 ms |
 
 **Key Empirical Insights:**
 - **Hybrid Superiority:** Multi-signal hybrid fusion achieves the highest ranking quality ($\text{NDCG@10} = 0.0076$, $\text{MAP@10} = 0.0035$), outperforming individual lexical and semantic models.
 - **MMR Diversity Impact:** Applying MMR with $\lambda=0.70$ increases Intra-List Diversity from $0.5763$ to $0.6953$ (**+20.6% improvement**) and expands catalog coverage to $54.16\%$ with a negligible $0.0002$ change in NDCG.
-- **Real-Time Latency:** All models operate well within interactive sub-100ms thresholds ($32.25\text{ ms} - 87.10\text{ ms}$).
+- **Real-Time Latency:** All evaluated pipeline modes operate within interactive sub-100ms thresholds ($42.37\text{ ms} - 76.51\text{ ms}$ in `benchmark_summary_table.csv`).
 
 ---
 
@@ -416,37 +416,44 @@ docker-compose exec web python Module_6_Django_Application/manage.py collectstat
 
 ## 10. Presentation, Documentation & Application Workflows (Module 7)
 
-### 10.1 Application UI Screenshots Inventory
+### 10.1 Application UI Screenshots Inventory (Updated Dark-Sidebar & Theme Showcase)
 
 > [!NOTE]
-> **Screenshot Deliverable Status: VERIFIED (8 Genuine Application Screenshots Captured)**
+> **Screenshot Deliverable Status: VERIFIED (15 Fresh Live Captures + `archive_2026_11/` Baseline Preserved)**
 >
-> All eight requested views were accessed on the live local development server (`http://127.0.0.1:8000/`) and captured directly via Chrome headless at 1280×850 viewport into `docs/screenshots/`.
-> Zero synthetic or mock templates were used; each file captures the actual rendered application UI.
+> All application screens were captured directly via Chrome headless DevTools Protocol (`1440x960` desktop + `390x844` mobile) from a running Django instance backed by the real 2,550-talk catalog, ML artifacts, and an isolated copy of `db.sqlite3` with zero console or JS page errors. Historical November 2026 baseline captures are preserved in `docs/screenshots/archive_2026_11/`.
 
-| Screenshot File | Page Name | Verified Route | Auth Requirement | Description of Rendered Content |
+| Screenshot File | Page Name | Verified Route | Auth State | Description of Rendered Content |
 |---|---|---|---|---|
-| [`01_home.png`](screenshots/01_home.png) | **Home Dashboard** | `/` | Public | Hero banner, model technique highlights, live discovery engine card featuring Sir Ken Robinson's presentation (#1 "Do schools kill creativity?"), search input, and popular topic tags. |
-| [`02_explore.png`](screenshots/02_explore.png) | **Catalog Explorer** | `/explore/` | Public | Full catalogue explorer displaying all 2,550 talks, keyword search input, topic dropdown, speaker filter, quick filter pills, and presentation cards with duration badges. |
-| [`03_talk_detail.png`](screenshots/03_talk_detail.png) | **Talk Detail & Player** | `/talks/1/` | Public | Detailed view for talk #1 "Do schools kill creativity?" showing speaker metadata, view count (47.2M), duration, topic tags, and interactive complete presentation transcript. |
-| [`04_recommendations.png`](screenshots/04_recommendations.png) | **Recommendation Studio** | `/recommendations/` | Public | Multi-signal recommendation studio showing input modes (Seed Talk, Curiosity Prompt, Topic Themes), search bar, and engine configuration selector. |
-| [`05_library.png`](screenshots/05_library.png) | **Saved Library** | `/saved/` | Public | Saved talks and collections dashboard showing guest session state, empty bookmark state with call-to-action, and platform footer. |
-| [`06_collections.png`](screenshots/06_collections.png) | **Collections Access Gateway** | `/collections/1/` | Authentication Required | Protected custom collection route. Safely redirects unauthenticated visitors to the TEDMind Sign-In gateway (`/accounts/login/?next=/collections/1/`). |
-| [`07_profile.png`](screenshots/07_profile.png) | **User Profile Gateway** | `/accounts/profile/` | Authentication Required | Protected learner profile route. Safely redirects unauthenticated visitors to the TEDMind Sign-In gateway (`/accounts/login/?next=/accounts/profile/`). |
-| [`08_admin.png`](screenshots/08_admin.png) | **Django Admin** | `/admin/` | Staff Login Required | Protected administrative interface. Safely renders the Django site administration authentication gateway (`/admin/login/?next=/admin/`). |
+| [`01_home.png`](screenshots/01_home.png) | **Home Discovery** | `/` | Signed In | Dark navy sidebar, `"Discover. Learn. Grow."`, protected spotlight thumbnail & Play button, personalized talks, Continue Watching, Recommended Learning Paths, and Topic-Based Discovery. |
+| [`02_explore.png`](screenshots/02_explore.png) | **Catalog Explorer** | `/explore/?sort=views` | Signed In | 2,550-talk catalog search (title/speaker/tags/transcript), sort selector (`Most Viewed`, `Newest`, `Quickest`), Topic Filters sidebar with counts, talk thumbnails, and pagination. |
+| [`03_talk_detail.png`](screenshots/03_talk_detail.png) | **Talk Detail & Player** | `/talks/1/` | Signed In | Protected in-app TED video embed player (`#tedDetailPlayerSection`), Share & Save buttons, Key Takeaways, full transcript, and companion talks. |
+| [`04_recommendations.png`](screenshots/04_recommendations.png) | **Recommendation Results** | `/recommendations/results/?seed_talk_id=1...` | Signed In | Multi-signal Hybrid + MMR (`lambda=0.7`) ranked cards with TF-IDF / S-BERT / Combined scores, shared topic badges, inline Play buttons, and feedback triggers. |
+| [`05_library.png`](screenshots/05_library.png) | **Saved Talks Library** | `/saved/` | Signed In | `All / To Watch / Watched` filter bar backed by `ViewingHistory` + `TalkProgress`, duration/status badges, Watch/Rewatch & Remove actions, and collection shortcuts. |
+| [`06_collections.png`](screenshots/06_collections.png) | **Custom Collection** | `/collections/<id>/` | Signed In | Authenticated custom study playlist view (`AI, Creativity & Systems Thinking`) displaying curated talk cards and personal notes. |
+| [`07_profile.png`](screenshots/07_profile.png) | **Profile Settings** | `/accounts/profile/` | Signed In | Editable First Name, Last Name, Email, Bio, Algorithmic Personalization switch, Collections list, and followed topic pills. |
+| [`08_admin.png`](screenshots/08_admin.png) | **Django Admin** | `/admin/` | Staff Signed In | Authenticated Django Administration console displaying registered models (`GoalPath`, `LearningGoal`, `TalkProgress`, `HeartbeatEvent`, `SavedTalk`, `UserProfile`). |
+| [`09_evaluation_dashboard.png`](screenshots/09_evaluation_dashboard.png) | **Evaluation Dashboard** | `/recommendations/evaluation-dashboard/` | Signed In | Side-by-side live participant evaluation summary and offline benchmark scorecard (`benchmark_summary_table.csv`). |
+| [`10_human_evaluation.png`](screenshots/10_human_evaluation.png) | **Human Evaluation Form** | `/recommendations/evaluate/?talk_id=66...` | Signed In | 4-metric qualitative participant evaluation protocol (Graded Relevance 0–3, Usefulness 1–5, Novelty 1–5, Would Watch binary). |
+| [`11_learning_dashboard.png`](screenshots/11_learning_dashboard.png) | **Learning Dashboard** | `/learning/` | Signed In | DB-backed metrics row (`Talks Watched`, `Saved Talks`, `Completed Paths`, `Tracked Learning Time`), Topic Interests, Recent Activity, 3-stage calibration legend, and pathway progress cards. |
+| [`12_learning_path_detail.png`](screenshots/12_learning_path_detail.png) | **Learning Path Roadmap** | `/learning/paths/<id>/` | Signed In | Adaptive curriculum progression showing stage badges, complexity scores, dwell telemetry (`+15s` / completed), and Mark Completed buttons. |
+| [`13_dark_mode.png`](screenshots/13_dark_mode.png) | **Dark Mode Theme** | `/` (`data-theme="dark"`) | Signed In | Full `[data-theme="dark"]` UI toggled interactively via topbar/sidebar `.btn-theme-toggle` with `localStorage` persistence. |
+| [`14_recommendation_studio.png`](screenshots/14_recommendation_studio.png) | **Recommendation Studio** | `/recommendations/` | Signed In | Profile library personalization toggle, ARIA tabs (`Seed Talk`, `Topic Themes`, `Curiosity Prompt`), model selector, and MMR lambda slider. |
+| [`15_mobile_home.png`](screenshots/15_mobile_home.png) | **Responsive Mobile UI** | `/` (`390x844`) | Signed In | Mobile viewport with offcanvas drawer toggle and zero horizontal overflow (`scrollWidth <= innerWidth`). |
 
 ### 10.2 Page Workflows & Navigation Specifications
 
 | Page / Route | URL Path | Core Functional Workflow |
 |---|---|---|
-| **Home / Landing** | `/` | Hero presentation, search query input, featured TED talks, model technique highlights. |
-| **Catalog Explorer** | `/explore/` | Paginated exploration of all 2,550 talks with multi-tag filtering, sort by views/duration. |
-| **Talk Detail & Player** | `/talks/<id>/` | Embedded video player, transcript viewer, speaker metadata, similar talks carousel, like/dislike buttons, heartbeat telemetry tracking. |
-| **Recommendations** | `/recommend/` | Interactive recommender: seed-talk or keyword search, model selection (`tfidf`, `sbert`, `hybrid`), MMR diversity toggle ($\lambda=0.70$). |
-| **Saved Library** | `/library/` | User bookmarked talks, guest bookmark migration upon login. |
-| **Collections** | `/collections/` | User-curated playlists with study notes and drag-and-drop sequencing. |
-| **User Profile** | `/accounts/profile/` | Topic interest onboarding, activity history, account settings. |
-| **Django Admin** | `/admin/` | Safeguarded administrative dashboard: safe path/goal deletion actions, read-only telemetry logs. |
+| **Home Discovery** | `/` | Hero showcase, live spotlight seed player, search query input, personalized talks, Continue Watching, active Learning Paths, Topic-Based Discovery, and Featured TED Talks. |
+| **Catalog Explorer** | `/explore/` | Paginated exploration across 2,550 talks with transcript/title/speaker search, topic sidebar filter, sort selector (`relevance`, `views`, `newest`, `duration`), and bookmarking. |
+| **Talk Detail & Player** | `/talks/<id>/` | Protected TED embedded video player (`#tedDetailPlayerSection`) and modal player (`#tedPlayerModal`), Share link button, Key Takeaways, full transcript viewer, like/dislike/rating, and companion talks. |
+| **Recommendations** | `/recommendations/` | Interactive recommender studio supporting combined Seed Talk + Topic Themes + Curiosity Prompt + Saved Library bias (`tfidf`, `sbert`, `hybrid`), CF status indicator, and MMR `lambda` control. |
+| **Saved Library** | `/saved/` | Bookmarked talks with `All / To Watch / Watched` status filters, Watch/Rewatch actions, custom collections management, and guest-session login migration. |
+| **Collections** | `/collections/<id>/` | Authenticated user-curated playlists displaying ordered talks and personal study notes. |
+| **Learning Dashboard & Paths** | `/learning/`, `/learning/paths/<id>/` | DB-backed learner metrics, 3-stage progression legend, goal creation, adaptive roadmap sequencing, idempotent dwell heartbeats, completion triggers, and safe path deletion merge. |
+| **User Profile** | `/accounts/profile/` | First/Last name, email, bio, onboarding topic preferences, and algorithmic personalization toggle (`recommendations_enabled`). |
+| **Django Admin** | `/admin/` | Safeguarded administrative dashboard enforcing restricted path deletion merges and read-only telemetry logs. |
 
 ---
 
@@ -471,28 +478,20 @@ The TEDMind repository enforces comprehensive test coverage across all modules:
 
 | Test Suite | Execution Command | Number of Tests | Result | Status |
 |---|---|:---:|:---:|:---:|
-| **Django Web App & Services** | `python manage.py test tests` | 56 | 56 Passed | **100% PASS** |
+| **Django Web App, API, Security & UI** | `python manage.py test tests` | 96 | 96 Passed | **100% PASS** |
 | • *View & Navigation Tests* | `tests.test_views` | 9 | 9 Passed | PASS |
 | • *Account & Library Tests* | `tests.test_accounts` | 7 | 7 Passed | PASS |
+| • *User Interactions & Human Eval Tests* | `tests.test_interactions` | 6 | 6 Passed | PASS |
+| • *Catalog Search & Tag Filtering Tests* | `tests.test_search` | 13 | 13 Passed | PASS |
+| • *UI Showcase, Dark Mode & Player Tests* | `tests.test_ui_integration` | 9 | 9 Passed | PASS |
 | • *REST API Endpoint Tests (incl. Phase 2)* | `tests.test_api` | 10 | 10 Passed | PASS |
 | • *Stage B & D Service & Concurrency Tests* | `tests.test_learning_services` | 20 | 20 Passed | PASS |
 | • *Stage C Admin Safeguard Tests* | `tests.test_learning_admin` | 7 | 7 Passed | PASS |
 | • *Module 8 E2E Lifecycle & Security* | `tests.test_module8_e2e_verification` | 3 | 3 Passed | PASS |
-| **Core ML Pipeline & Learning** | `pytest tests` | 38 | 38 Passed | **100% PASS** |
-| • *Data Collection & Loading* | `tests/test_data.py` | 6 | 6 Passed | PASS |
-| • *Vectorization & Embeddings* | `tests/test_vectorization.py` | 3 | 3 Passed | PASS |
-| • *Recommender Algorithms & MMR* | `tests/test_recommender.py` | 8 | 8 Passed | PASS |
-| • *Core Evaluation Functions* | `tests/test_evaluation.py` | 3 | 3 Passed | PASS |
-| • *Complexity Estimator & Path Generator* | `tests/test_learning.py` | 18 | 18 Passed | PASS |
-| **Module 5 Evaluation Metrics** | `pytest Module_5_Evaluation_Metrics/tests` | 32 | 32 Passed | **100% PASS** |
-| • *Ranking & Relevance Metrics* | `tests/test_ranking_metrics.py` | 10 | 10 Passed | PASS |
-| • *Diversity & Novelty Metrics* | `tests/test_diversity_metrics.py` | 5 | 5 Passed | PASS |
-| • *Coverage & Distribution Metrics*| `tests/test_coverage_metrics.py` | 3 | 3 Passed | PASS |
-| • *Benchmark & Pipeline Runner* | `tests/test_benchmark.py` | 3 | 3 Passed | PASS |
-| • *Dataset & Ground Truth Auditing*| `tests/test_evaluation_dataset.py` | 3 | 3 Passed | PASS |
-| • *Human Evaluation Framework* | `tests/test_human_evaluation.py` | 7 | 7 Passed | PASS |
-| • *Boundary Stress & Robustness* | `tests/test_robustness.py` | 1 | 1 Passed | PASS |
-| **Total Automated Repository Suite**| — | **126 Tests** | **126 Passed** | **100% PASS** |
+| • *Audit Security, DB Constraints & Validation* | `tests.test_security_and_fixes` | 12 | 12 Passed | PASS |
+| **Core ML, CF, Reproducibility & Learning** | `pytest tests` | 47 | 47 Passed | **100% PASS** |
+| **Module 5 Evaluation Metrics** | `pytest Module_5_Evaluation_Metrics/tests` | 35 | 35 Passed | **100% PASS** |
+| **Total Automated Repository Suite** | — | **178 Tests** | **178 Passed** | **100% PASS** |
 
 ---
 

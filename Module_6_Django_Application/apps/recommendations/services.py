@@ -378,16 +378,19 @@ class RecommenderService:
         speaker: str = "",
         page: int = 1,
         per_page: int = 12,
+        sort_by: str = "relevance",
     ) -> Tuple[List[Dict[str, Any]], int]:
         """
         Search and filter talks across title, description, tags, speaker, occupation,
-        event, and transcript using field-weighted relevance ranking and exact-tag filtering.
+        event, and transcript using field-weighted relevance ranking, optional sorting,
+        and exact-tag filtering.
         """
         if not self.is_initialized or not self.search_index:
             return [], 0
 
         page = max(1, int(page))
         per_page = max(1, min(100, int(per_page)))
+        sort_key = (sort_by or "relevance").strip().lower()
 
         candidates = list(self.search_index.values())
 
@@ -407,9 +410,19 @@ class RecommenderService:
         q_norm = normalize_search_text(query)
         q_tokens = tokenize_search_text(q_norm)
 
-        # If no query keyword is provided, return candidates sorted by views
+        # If no query keyword is provided, sort by requested sort option (default: views)
         if not q_norm or not q_tokens:
-            candidates.sort(key=lambda x: x["views"], reverse=True)
+            if sort_key == "newest":
+                candidates.sort(
+                    key=lambda x: (int(x["talk_dict"].get("published_year") or 0), x["views"]),
+                    reverse=True,
+                )
+            elif sort_key == "duration":
+                candidates.sort(
+                    key=lambda x: (float(x["talk_dict"].get("duration_minutes") or 9999.0), -x["views"]),
+                )
+            else:
+                candidates.sort(key=lambda x: x["views"], reverse=True)
             total_count = len(candidates)
             total_pages = (total_count + per_page - 1) // per_page
             if page > total_pages and total_pages > 0:
@@ -519,7 +532,19 @@ class RecommenderService:
             if lex_score > 0 or sem_val >= 0.38 or tfidf_val >= 0.12:
                 scored.append((total_score, c["views"], c["talk_dict"]))
 
-        scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        if sort_key == "views":
+            scored.sort(key=lambda x: (x[1], x[0]), reverse=True)
+        elif sort_key == "newest":
+            scored.sort(
+                key=lambda x: (int(x[2].get("published_year") or 0), x[0]),
+                reverse=True,
+            )
+        elif sort_key == "duration":
+            scored.sort(
+                key=lambda x: (float(x[2].get("duration_minutes") or 9999.0), -x[0]),
+            )
+        else:
+            scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
         total_count = len(scored)
         total_pages = (total_count + per_page - 1) // per_page if total_count > 0 else 1
         if page > total_pages and total_pages > 0:

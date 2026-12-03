@@ -53,6 +53,16 @@ class UserRegistrationForm(forms.ModelForm):
 
 
 class UserProfileUpdateForm(forms.ModelForm):
+    first_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "First name"}),
+    )
+    last_name = forms.CharField(
+        required=False,
+        max_length=150,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Last name"}),
+    )
     email = forms.EmailField(
         required=False,
         widget=forms.EmailInput(attrs={"class": "form-control"}),
@@ -69,12 +79,19 @@ class UserProfileUpdateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and hasattr(self.instance, "user"):
+            self.fields["first_name"].initial = self.instance.user.first_name
+            self.fields["last_name"].initial = self.instance.user.last_name
             self.fields["email"].initial = self.instance.user.email
 
     def save(self, commit=True):
         profile = super().save(commit=commit)
-        email = self.cleaned_data.get("email")
-        if email is not None and profile.user.email != email:
-            profile.user.email = email
-            profile.user.save(update_fields=["email"])
+        user = profile.user
+        changed_fields = []
+        for field_name in ("first_name", "last_name", "email"):
+            val = self.cleaned_data.get(field_name)
+            if val is not None and getattr(user, field_name) != val:
+                setattr(user, field_name, val)
+                changed_fields.append(field_name)
+        if changed_fields:
+            user.save(update_fields=changed_fields)
         return profile

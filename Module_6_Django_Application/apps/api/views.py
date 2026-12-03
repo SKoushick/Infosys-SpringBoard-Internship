@@ -6,6 +6,7 @@ Provides documented JSON endpoints for talks, recommendations, and user interact
 import json
 import logging
 import time
+from django.db import IntegrityError
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
@@ -76,19 +77,30 @@ def api_health_check(request):
 def api_talks_list(request):
     """
     GET /api/talks/
-    Query parameters: q (search term), tag, speaker, page (default 1), per_page (default 12).
+    Query parameters: q (search term), tag, speaker, page (default 1), per_page (default 12, max 50).
     """
     service = get_recommender_service()
     query = request.GET.get("q", "").strip()
     tag = request.GET.get("tag", "").strip()
     speaker = request.GET.get("speaker", "").strip()
 
-    try:
-        page = max(1, int(request.GET.get("page", 1)))
-        per_page = min(50, max(1, int(request.GET.get("per_page", 12))))
-    except (ValueError, TypeError):
-        page = 1
-        per_page = 12
+    page = 1
+    per_page = 12
+    if "page" in request.GET and str(request.GET.get("page", "")).strip():
+        try:
+            page = int(request.GET["page"])
+            if page < 1:
+                raise ValueError
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "page must be a positive integer >= 1"}, status=400)
+
+    if "per_page" in request.GET and str(request.GET.get("per_page", "")).strip():
+        try:
+            per_page = int(request.GET["per_page"])
+            if per_page < 1 or per_page > 50:
+                raise ValueError
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "per_page must be an integer between 1 and 50"}, status=400)
 
     talks, total = service.search_talks(
         query=query,
@@ -129,15 +141,24 @@ def api_talk_similar(request, talk_id: int):
     Returns companion recommendations for a talk.
     """
     service = get_recommender_service()
-    if talk_id not in service.id_to_talk:
+    if not service.is_initialized:
+        return JsonResponse({"error": "Recommender engine artifacts are unavailable."}, status=503)
+    if talk_id < 1 or talk_id not in service.id_to_talk:
         return JsonResponse({"error": f"Talk #{talk_id} not found"}, status=404)
 
-    try:
-        top_k = min(20, max(1, int(request.GET.get("top_k", 3))))
-    except (ValueError, TypeError):
-        top_k = 3
+    top_k = 3
+    if "top_k" in request.GET and str(request.GET.get("top_k", "")).strip():
+        try:
+            top_k = int(request.GET["top_k"])
+            if top_k < 1 or top_k > 20:
+                raise ValueError
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "top_k must be an integer between 1 and 20"}, status=400)
 
-    method = request.GET.get("method", "hybrid").lower()
+    method = request.GET.get("method", "hybrid").lower().strip()
+    if method not in ("tfidf", "semantic", "hybrid", "collaborative", "cf"):
+        return JsonResponse({"error": "Unsupported recommendation method"}, status=400)
+
     apply_mmr = request.GET.get("apply_mmr", "1") in ("1", "true", "True")
 
     recs = service.recommend_for_talk(
@@ -308,37 +329,41 @@ def api_user_saved(request, talk_id: int = None):
         if not talk:
             return JsonResponse({"error": "Talk not found in catalog"}, status=404)
 
-        if user:
-            obj, created = SavedTalk.objects.get_or_create(
-                user=user,
-                talk_id=tid_int,
-                defaults={
-                    "title": talk["title"],
-                    "speaker": talk["main_speaker"],
-                    "tags": ", ".join(talk["tags"][:3]),
-                },
-            )
-        else:
-            if not s_key:
-                request.session.create()
-                s_key = request.session.session_key
-            obj, created = SavedTalk.objects.get_or_create(
-                session_key=s_key,
-                talk_id=tid_int,
-                defaults={
-                    "title": talk["title"],
-                    "speaker": talk["main_speaker"],
-                    "tags": ", ".join(talk["tags"][:3]),
-                },
-            )
+        try:
+            if user:
+                obj, created = SavedTalk.objects.get_or_create(
+                    user=user,
+                    talk_id=tid_int,
+                    defaults={
+                        "title": talk["title"],
+                        "speaker": talk["main_speaker"],
+                        "tags": ", ".join(talk["tags"][:3]),
+                    },
+                )
+            else:
+                if not s_key:
+                    request.session.create()
+                    s_key = request.session.session_key
+                obj, created = SavedTalk.objects.get_or_create(
+                    user=None,
+                    session_key=s_key,
+                    talk_id=tid_int,
+                    defaults={
+                        "title": talk["title"],
+                        "speaker": talk["main_speaker"],
+                        "tags": ", ".join(talk["tags"][:3]),
+                    },
+                )
+        except IntegrityError:
+            created = False
 
         return JsonResponse({"status": "saved", "talk_id": tid_int, "created": created}, status=201 if created else 200)
 
     elif request.method == "DELETE":
-        if not talk_id:
-            return JsonResponse({"error": "talk_id URL parameter required"}, status=400)
+        if not talk_id or talk_id < 1:
+            return JsonResponse({"error": "Valid positive talk_id URL parameter required"}, status=400)
 
-        qs = SavedTalk.objects.filter(user=user, talk_id=talk_id) if user else SavedTalk.objects.filter(session_key=s_key, talk_id=talk_id)
+        qs = SavedTalk.objects.filter(user=user, talk_id=talk_id) if user else SavedTalk.objects.filter(user__isnull=True, session_key=s_key, talk_id=talk_id)
         deleted_count, _ = qs.delete()
         return JsonResponse({"status": "removed", "talk_id": talk_id, "deleted": deleted_count > 0})
 

@@ -19,7 +19,7 @@ Rather than relying on superficial accuracy claims or unexecuted scripts, this m
 5. **Rigorous Robustness & Boundary Stress Suite:** 12 automated checks covering unknown IDs, missing transcripts, empty search queries, extreme text lengths, non-existent filter tags, extreme $K$, cold start, and multiple liked talks passed with $100\%$ resilience ($12/12$ PASS).
 6. **Performance & Profiling:** Offline model loading and online per-query latency were strictly isolated with warmups and repeated trials. Mean per-query latency ranges from $32.25\text{ ms}$ (TF-IDF) to $81.12\text{ ms}$ (Hybrid + MMR), well within the $<100\text{ ms}$ real-time interactive threshold.
 7. **Human Relevance Framework:** A 4-point graded relevance framework (0 = Not Relevant, 1 = Slightly Relevant, 2 = Relevant, 3 = Highly Relevant) evaluates 200 candidate records across 10 sample queries and 4 models (`human_relevance_annotations.csv`), reconciled into both `human_evaluation_status.json` and `human_evaluation_report.json` with single-annotator (`expert_evaluator_1`) disclosure.
-8. **Automated Verification:** **170 automated unit and integration tests** pass across the repository (47 core ML/reproducibility, 35 Module 5 evaluation, 88 Django web/API/security).
+8. **Automated Verification:** **178 automated unit and integration tests** pass across the repository (47 core ML/reproducibility, 35 Module 5 evaluation, 96 Django web/API/security).
 
 ---
 
@@ -30,7 +30,7 @@ To maintain scientific integrity and prevent conflating automated proxies with h
 | Status Category | Components Included | Verification Method |
 |---|---|---|
 | **Implemented** | 8 ranking metrics, 4 diversity/coverage metrics, sparse MMR algorithm, multi-field TF-IDF, Sentence-BERT semantic search, hybrid multi-signal fusion, cold-start fallback, configuration validator. | Source code implemented in `src/ted_recommender/` and `Module_5_Evaluation_Metrics/src/`. |
-| **Tested** | Metric correctness, boundary stress checks, duplicate handling, matrix bounds, simulated model failures, fair query verification, deterministic sampling, hand-calculated graded NDCG/MAP proofs. | **82 passed tests** across `pytest tests` (47) and `pytest Module_5_Evaluation_Metrics/tests` (35), plus 88 Django tests (170 total). |
+| **Tested** | Metric correctness, boundary stress checks, duplicate handling, matrix bounds, simulated model failures, fair query verification, deterministic sampling, hand-calculated graded NDCG/MAP proofs. | **82 passed tests** across `pytest tests` (47) and `pytest Module_5_Evaluation_Metrics/tests` (35), plus 96 Django tests (178 total). |
 | **Benchmark Executed** | Unified comparative benchmark across 100 stratified evaluation queries ($K \in \{5, 10, 20\}$) evaluating all 4 models under identical conditions. | `run_evaluation_pipeline.py` execution; outputs saved in `benchmark_summary_table.csv` and `unified_model_comparison_scorecard.json`. |
 | **Proxy Evaluation** | Relative model rankings using TED editorial `related_talks` as ground truth. | Documented as an automated editorial companion proxy, not live user interaction data. |
 | **Single-Annotator Human Review** | 4-point graded qualitative review over 200 candidate pairs across 4 models and 10 representative queries (`human_relevance_annotations.csv`). | Reconciled in `human_evaluation_status.json` and `human_evaluation_report.json` (`COMPLETED_HUMAN_EVALUATION`, 200/200 by single internal evaluator `expert_evaluator_1`; not multi-rater). |
@@ -348,7 +348,7 @@ python -m pytest tests Module_5_Evaluation_Metrics/tests -q
 | **System Robustness** | **PASS** | 12/12 stress cases passed in `robustness_report.json` with zero unhandled exceptions. |
 | **Performance Profiling** | **PASS** | Mean per-query latency: $32.3\text{ ms}$ (TF-IDF) to $81.1\text{ ms}$ (Hybrid+MMR); RAM footprint: $64.3\text{ MB}$. |
 | **Human Relevance Framework** | **PASS** | 200/200 graded records evaluated from `human_relevance_annotations.csv`; reconciled into `human_evaluation_status.json` & `human_evaluation_report.json` with single-annotator disclosure. |
-| **Automated Test Suite** | **PASS** | **170 total tests passing** (47 core ML/reproducibility + 35 Module 5 evaluation + 88 Django web/API/security). |
+| **Automated Test Suite** | **PASS** | **178 total tests passing** (47 core ML/reproducibility + 35 Module 5 evaluation + 96 Django web/API/security). |
 | **Documentation & Visuals** | **PASS** | 7 publication-quality plots generated; comprehensive 15-section technical report complete. |
 
 ---

@@ -29,6 +29,7 @@ Module_3_Feature_Engineering_Vectorization/features/ted_talks_features.csv
 Module_4_Recommendation_Engine/models/*.npy
 Module_4_Recommendation_Engine/models/*.joblib
 Module_4_Recommendation_Engine/models/*.npz
+Module_4_Recommendation_Engine/models/*.pkl
 
 # Generated Django collectstatic output
 Module_6_Django_Application/staticfiles/

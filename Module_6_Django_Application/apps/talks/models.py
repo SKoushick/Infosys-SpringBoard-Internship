@@ -40,6 +40,18 @@ class SavedTalk(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "talk_id"],
+                condition=models.Q(user__isnull=False),
+                name="unique_savedtalk_user_talk",
+            ),
+            models.UniqueConstraint(
+                fields=["session_key", "talk_id"],
+                condition=models.Q(user__isnull=True, session_key__isnull=False),
+                name="unique_savedtalk_session_talk",
+            ),
+        ]
 
     def __str__(self):
         owner = self.user.username if self.user else f"Guest ({self.session_key[:8]}...)"
@@ -754,6 +766,11 @@ class UserInteraction(models.Model):
                 fields=["user", "talk_id", "interaction_type"],
                 condition=models.Q(user__isnull=False),
                 name="unique_user_talk_interaction",
+            ),
+            models.UniqueConstraint(
+                fields=["session_key", "talk_id", "interaction_type"],
+                condition=models.Q(user__isnull=True, session_key__isnull=False),
+                name="unique_session_talk_interaction",
             ),
         ]
 

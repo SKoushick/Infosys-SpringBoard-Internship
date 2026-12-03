@@ -193,6 +193,39 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 4000);
   });
 
+  // 5b. Light / Dark Theme Toggle (persists preference in localStorage)
+  const syncThemeUi = (theme) => {
+    const isDark = theme === "dark";
+    document.documentElement.setAttribute("data-theme", theme);
+    document.querySelectorAll(".btn-theme-toggle").forEach((btn) => {
+      btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+      const icon = btn.querySelector(".theme-toggle-icon");
+      const label = btn.querySelector(".theme-toggle-label");
+      if (icon) {
+        icon.className = isDark
+          ? "bi bi-sun-fill text-warning theme-toggle-icon"
+          : "bi bi-moon-stars theme-toggle-icon";
+      }
+      if (label) {
+        label.textContent = isDark ? "Light Mode" : "Dark Mode";
+      }
+    });
+  };
+
+  const currentTheme = document.documentElement.getAttribute("data-theme") || "light";
+  syncThemeUi(currentTheme);
+
+  document.querySelectorAll(".btn-theme-toggle").forEach((btn) => {
+    btn.addEventListener("click", function () {
+      const active = document.documentElement.getAttribute("data-theme") || "light";
+      const nextTheme = active === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem("tedmind-theme", nextTheme);
+      } catch (e) {}
+      syncThemeUi(nextTheme);
+    });
+  });
+
   // 6. Lazy-hydrate TED talk thumbnails and embed URLs via /api/talks/media/
   hydrateTalkThumbnails();
 

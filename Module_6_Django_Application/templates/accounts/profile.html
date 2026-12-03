@@ -64,6 +64,17 @@
       <form method="post" action="{% url 'accounts:profile' %}">
         {% csrf_token %}
 
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold text-muted">First Name</label>
+            {{ form.first_name }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold text-muted">Last Name</label>
+            {{ form.last_name }}
+          </div>
+        </div>
+
         <div class="mb-4">
           <label class="form-label small fw-semibold text-muted">Email Address</label>
           {{ form.email }}

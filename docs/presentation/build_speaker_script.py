@@ -82,11 +82,11 @@ SCRIPT_DATA = [
         "title": "Recommendation Engine & Diversification (Module 4)",
         "time": "2:30 – 3:15 (45 seconds)",
         "script": (
-            "Module 4 blends four distinct signals into a unified hybrid score: 35% lexical TF-IDF, "
-            "45% dense Sentence-BERT, 15% taxonomy tag overlap, and 5% speaker affinity.\n\n"
+            "Module 4 combines multi-field TF-IDF, dense Sentence-BERT similarity, runtime collaborative interaction signals when present, "
+            "and additive topic interest boosts—automatically normalizing to equal 50-50 lexical-semantic weights during cold start.\n\n"
             "To solve filter bubbles, we apply Maximal Marginal Relevance with a tuned lambda of 0.70, "
             "penalizing candidate talks that are overly similar to presentations already selected. "
-            "This achieves a 20.6% boost in intra-list diversity while maintaining ranking accuracy under 60-millisecond latency."
+            "This achieves a 20.6% boost in intra-list diversity while keeping query latency under 80 milliseconds."
         ),
         "transition": "Let us examine our empirical benchmark results evaluated in Module 5."
     },
@@ -98,46 +98,41 @@ SCRIPT_DATA = [
             "In Module 5, we benchmarked models across 100 standardized evaluation queries. "
             "Our Hybrid model achieved the highest ranking accuracy with an NDCG@10 of 0.0076 and MAP@10 of 0.0035, outperforming standalone baselines.\n\n"
             "Introducing MMR expanded Intra-List Diversity by 20.6% to 0.6953 and catalog coverage to 54.16%. "
-            "In accordance with scientific integrity, we note that ground truth is computed against TED's curated companion talk proxy, with human evaluation cataloged as pending."
+            "For scientific transparency, offline ground truth uses TED's editorial related_talks proxy, and 200 static relevance grades come from a single internal reviewer alongside our live study interface."
         ),
-        "transition": "Now, let us view how this intelligence is delivered in our production web application in Module 6."
+        "transition": "Now, let us view how this intelligence works in our redesigned Module 6 web application."
     },
     {
         "slide_num": 8,
-        "title": "Web Application Architecture & UI (Module 6)",
+        "title": "Web Application Architecture & UI Showcase (Module 6)",
         "time": "3:45 – 4:15 (30 seconds)",
         "script": (
-            "Module 6 delivers a full-stack Django 5.2 application styled with modern Tailwind CSS, "
-            "illustrated here with genuine live screenshots captured from our running server.\n\n"
-            "Learners can explore all 2,550 talks, view interactive transcripts, and receive tailored recommendations "
-            "via seed talks, natural queries, or themes. Guest sessions automatically migrate bookmarks upon user login, "
-            "backed by strict authentication gateways and administrative safeguards."
+            "Module 6 delivers a full-stack Django 5.2 application with Bootstrap 5.3, a dark navy sidebar, and persistent Light and Dark themes, "
+            "shown here through fresh authenticated captures from our running server.\n\n"
+            "Learners can explore all 2,550 talks with sorting and topic filters, watch TED Talks inside the preserved in-app player, inspect Key Takeaways, "
+            "and manage watched or to-watch libraries backed directly by Django ORM models."
         ),
-        "transition": "Before concluding, let us review our engineering disclosures and Module 8 progress."
+        "transition": "Next, let us review Module 8 goal-oriented learning pathways and our engineering boundaries."
     },
     {
         "slide_num": 9,
-        "title": "Limitations, Scientific Integrity & Phase 2",
+        "title": "Module 8 Learning Paths & Scientific Boundaries",
         "time": "4:15 – 4:45 (30 seconds)",
         "script": (
-            "We maintain strict engineering transparency: collaborative filtering is accurately unsupported because public TED "
-            "datasets lack individual user interaction IDs. Furthermore, similarity scores represent geometric vector distances "
-            "rather than calibrated probabilities.\n\n"
-            "In Module 8, we completed goal-oriented learning pathways with automated curriculum synthesis, "
-            "idempotent heartbeat telemetry, and safe progress merging. Using data-driven quantile calibration at 0.35 and 0.48, "
-            "all 2,550 catalog talks cleanly populate Foundational, Intermediate, and Specialized stages with verified pedagogical progression."
+            "In Module 8, calibrated complexity thresholds at 0.35 and 0.48 organize the 2,550 talks into 664 Foundational, "
+            "1,543 Intermediate, and 343 Specialized lessons, backed by DB dashboard analytics, idempotent heartbeats, and safe progress merging.\n\n"
+            "We also remain transparent on boundaries: the public catalog snapshot stops at 2020 with no external user IDs for offline collaborative benchmarking, "
+            "making database-driven runtime interactions essential before multi-node scaling."
         ),
-        "transition": "To summarize our journey and practical contributions in Module 7."
+        "transition": "To summarize our validation and practical impact in Module 7."
     },
     {
         "slide_num": 10,
-        "title": "Conclusion & Practical Impact (Module 7)",
+        "title": "Conclusion & System Validation (Module 7)",
         "time": "4:45 – 5:15 (30 seconds)",
         "script": (
-            "In conclusion, TEDMind represents an end-to-end engineering achievement across all official modules and the Module 8 pathway extension. "
-            "With 126 automated tests passing at a 100% rate, robust referential integrity, and complete technical documentation, "
-            "we have demonstrated how recommender systems can evolve from passive entertainment feeds into intentional educational platforms.\n\n"
-            "I extend my sincere gratitude to our Infosys Springboard mentors. Thank you, and I look forward to your questions."
+            "In conclusion, TEDMind delivers a unified platform verified across 178 passing automated tests—47 core ML, 35 evaluation, and 96 Django full-stack checks—with zero browser console errors and responsive mobile layouts.\n\n"
+            "Everything across the application, technical report, presentation, and live screenshots reflects one consistent system. Thank you to our Infosys Springboard mentors, and I welcome your questions."
         ),
         "transition": "End of Presentation — Q&A Session."
     }

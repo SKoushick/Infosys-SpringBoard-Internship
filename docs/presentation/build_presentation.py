@@ -160,7 +160,7 @@ def build_presentation():
     p.space_after = Pt(4)
     
     p = mtf.add_paragraph()
-    p.text = "Status: Modules 1–7 Fully Audited & Benchmark Verified    •    110 / 110 Automated Tests Passing (100% Pass Rate)"
+    p.text = "Status: Modules 1–8 Audited & UI Showcase Integrated    •    178 / 178 Automated Tests Passing (100% Pass Rate)"
     p.font.name = "Segoe UI"
     p.font.size = Pt(11)
     p.font.color.rgb = RGBColor(52, 211, 153)
@@ -468,7 +468,7 @@ def build_presentation():
     p.space_after = Pt(8)
     
     p = tf_h.add_paragraph()
-    p.text = "S_hybrid = 0.35·S_tfidf + 0.45·S_sbert + 0.15·S_tags + 0.05·S_speaker"
+    p.text = "S_hybrid = 0.40·S_tfidf + 0.40·S_sbert + 0.20·S_cf + Boost_tags"
     p.font.name = "Consolas"
     p.font.size = Pt(11)
     p.font.bold = True
@@ -476,11 +476,11 @@ def build_presentation():
     p.space_after = Pt(12)
     
     h_points = [
-        ("TF-IDF Weight (0.35)", "Anchors recommendations on explicit keyword and terminology agreement."),
-        ("S-BERT Weight (0.45)", "Drives thematic, conceptual, and philosophical continuity."),
-        ("Tag Jaccard Overlap (0.15)", "Enforces curated taxonomy affinity across global TED topic tags."),
-        ("Speaker Affinity (0.05)", "Boosts recognized authors and domain experts where relevant."),
-        ("Negative Feedback Exclusion", "Dynamically filters out presentations marked as disliked or already seen by the user."),
+        ("TF-IDF Weight (0.40 / 0.50 cold)", "Anchors recommendations on explicit keyword and terminology agreement."),
+        ("S-BERT Weight (0.40 / 0.50 cold)", "Drives thematic, conceptual, and philosophical continuity via MiniLM."),
+        ("CF Fallback & Sync (0.20)", "Auto-normalizes to 0.50 TF-IDF + 0.50 S-BERT until DB interactions grow."),
+        ("Topical Interest Boost (<=0.30)", "Additive tag bonus for explicit user topic preferences & onboarding."),
+        ("Negative Feedback Exclusion", "Dynamically filters out presentations marked as disliked by the user."),
     ]
     for h, b in h_points:
         p = tf_h.add_paragraph()
@@ -581,10 +581,10 @@ def build_presentation():
     table.cell(0, 0).text_frame.paragraphs[0].alignment = PP_ALIGN.LEFT
     
     rows_data = [
-        ["TF-IDF Content-Based", "0.0063", "0.0026", "0.0040", "0.6851", "51.88%", "28.96 ms"],
-        ["Sentence-BERT Semantic", "0.0053", "0.0018", "0.0040", "0.5597", "48.98%", "23.64 ms"],
-        ["Hybrid Multi-Signal (No MMR)", "0.0076", "0.0035", "0.0040", "0.5763", "50.59%", "34.83 ms"],
-        ["Hybrid Multi-Signal + MMR", "0.0074", "0.0033", "0.0040", "0.6953 (+20.6%)", "54.16%", "51.20 ms"],
+        ["TF-IDF Content-Based", "0.0063", "0.0026", "0.0040", "0.6851", "51.88%", "68.84 ms"],
+        ["Sentence-BERT Semantic", "0.0053", "0.0018", "0.0040", "0.5597", "48.98%", "42.37 ms"],
+        ["Hybrid Multi-Signal (No MMR)", "0.0076", "0.0035", "0.0040", "0.5763", "50.59%", "51.38 ms"],
+        ["Hybrid Multi-Signal + MMR", "0.0074", "0.0033", "0.0040", "0.6953 (+20.6%)", "54.16%", "76.51 ms"],
     ]
     for row_idx, r_data in enumerate(rows_data):
         for col_idx, val in enumerate(r_data):
@@ -620,7 +620,7 @@ def build_presentation():
     e1_points = [
         "Hybrid Superiority: Blending lexical and semantic signals achieves highest ranking accuracy (NDCG@10 = 0.0076, MAP@10 = 0.0035).",
         "Diversity Without Ranking Loss: MMR improves diversity from 0.5763 to 0.6953 (+20.6% boost) and catalog coverage to 54.16% with negligible NDCG delta.",
-        "Interactive Latency: All pipelines operate under 60ms, well within interactive web UI thresholds (23.64ms – 51.20ms).",
+        "Interactive Latency: All pipelines operate under 80ms across the 2,550-talk catalog (42.37 ms – 76.51 ms).",
     ]
     for pt in e1_points:
         p = tf_e1.add_paragraph()
@@ -643,8 +643,8 @@ def build_presentation():
     p.space_after = Pt(4)
     
     e2_points = [
-        "Proxy Ground Truth: Calculated using TED.com editorial related_talks and shared tags. Serves as an automated companion proxy, not user clickstreams.",
-        "Human Evaluation: Formally cataloged as PENDING (0/200 human scores assigned; qualitative survey protocol implemented in code).",
+        "Proxy Ground Truth: Calculated using TED.com editorial related_talks links as an automated companion proxy, not live user clickstreams.",
+        "Human Evaluation: 200/200 records scored in offline single-annotator internal review (expert_evaluator_1); live study active at /recommendations/evaluate/.",
         "Cosine Interpretability: Scores represent geometric cosine distance in feature space, not calibrated probabilities of user satisfaction.",
     ]
     for pt in e2_points:
@@ -659,130 +659,148 @@ def build_presentation():
     # =========================================================================
     s8 = prs.slides.add_slide(blank_layout)
     set_slide_background(s8, CLR_LIGHT_BG)
-    add_header(s8, "Module 6: Deployment & Web Application", "Full-Stack Web Interface & Genuine Application UI Verification",
-               "Production-minded Django 5.2 architecture with responsive Tailwind CSS templates.")
+    add_header(s8, "Module 6: Web Application & UI Showcase", "Redesigned Dark-Sidebar Interface & Genuine Live Captures",
+               "Django 5.2 + Bootstrap 5.3 + Vanilla JS with persistent Light/Dark themes and protected in-app TED playback.")
     
-    # 4 Genuine Screenshots Grid
+    # 6 Genuine Fresh Screenshots Grid (3 columns x 2 rows)
     screenshots = [
-        ("01_home.png", "Home Dashboard (/)", "Hero presentation, live engine card, search input & popular tags."),
-        ("02_explore.png", "Catalog Explorer (/explore/)", "2,550-talk faceted browser with topic dropdown & speaker filters."),
-        ("03_talk_detail.png", "Talk Detail (/talks/1/)", "Presentation #1 metrics, speaker metadata, tags & complete transcript."),
-        ("04_recommendations.png", "Recommendation Studio (/recommendations/)", "Multi-signal input modes (Seed Talk, Curiosity Prompt, Topic Themes)."),
+        ("01_home.png", "Home Discovery (/)", "Hero, Spotlight player, Continue Watching & Paths."),
+        ("02_explore.png", "Explore Talks (/explore/)", "Search, topic sidebar filters, speaker & sort controls."),
+        ("03_talk_detail.png", "Talk Detail & Player (/talks/1/)", "Protected TED player, Key Takeaways & Share."),
+        ("04_recommendations.png", "Recommendation Results", "Hybrid + MMR explanations & latency readout."),
+        ("05_library.png", "Saved Talks (/saved/)", "All / To Watch / Watched filters & collections."),
+        ("13_dark_mode.png", "Dark Mode Theme", "Persistent [data-theme='dark'] UI across pages."),
     ]
     
     grid_coords = [
-        (Inches(0.8), Inches(1.8)),
-        (Inches(6.8), Inches(1.8)),
+        (Inches(0.8), Inches(1.75)),
+        (Inches(4.8), Inches(1.75)),
+        (Inches(8.8), Inches(1.75)),
         (Inches(0.8), Inches(4.5)),
-        (Inches(6.8), Inches(4.5)),
+        (Inches(4.8), Inches(4.5)),
+        (Inches(8.8), Inches(4.5)),
     ]
     
     for (img_name, label, sublabel), (c_left, c_top) in zip(screenshots, grid_coords):
-        card_w = Inches(5.7)
-        card_h = Inches(2.5)
+        card_w = Inches(3.75)
+        card_h = Inches(2.6)
         add_card(s8, c_left, c_top, card_w, card_h)
         
         img_path = os.path.join(SCREENSHOTS_DIR, img_name)
         if os.path.exists(img_path):
-            s8.shapes.add_picture(img_path, c_left + Inches(0.15), c_top + Inches(0.15), width=Inches(2.7), height=Inches(1.8))
+            s8.shapes.add_picture(img_path, c_left + Inches(0.12), c_top + Inches(0.1), width=Inches(3.51), height=Inches(1.85))
         
-        tb = s8.shapes.add_textbox(c_left + Inches(3.0), c_top + Inches(0.2), Inches(2.55), Inches(2.1))
+        tb = s8.shapes.add_textbox(c_left + Inches(0.15), c_top + Inches(1.98), Inches(3.45), Inches(0.55))
         tf = tb.text_frame
         tf.word_wrap = True
+        tf.margin_left = tf.margin_top = tf.margin_right = tf.margin_bottom = 0
         
         p = tf.paragraphs[0]
         p.text = label
         p.font.name = "Segoe UI"
-        p.font.size = Pt(13)
+        p.font.size = Pt(11)
         p.font.bold = True
         p.font.color.rgb = CLR_TEXT_DARK
-        p.space_after = Pt(4)
+        p.space_after = Pt(1)
         
         p = tf.add_paragraph()
         p.text = sublabel
         p.font.name = "Segoe UI"
-        p.font.size = Pt(10)
-        p.font.color.rgb = CLR_TEXT_MUTED
-        p.space_after = Pt(6)
-        
-        p = tf.add_paragraph()
-        p.text = "Status: Genuine Live Capture"
-        p.font.name = "Segoe UI"
         p.font.size = Pt(9)
-        p.font.bold = True
-        p.font.color.rgb = CLR_ACCENT_GREEN
+        p.font.color.rgb = CLR_TEXT_MUTED
 
     # =========================================================================
-    # SLIDE 9: Limitations, Scientific Integrity & Phase 2 Roadmap
+    # SLIDE 9: Limitations, Scientific Integrity & Phase 2 Learning Paths
     # =========================================================================
     s9 = prs.slides.add_slide(blank_layout)
     set_slide_background(s9, CLR_LIGHT_BG)
-    add_header(s9, "Engineering Rigor & Evolution", "Limitations, Disclosures & Phase 2 Pedagogical Architecture",
-               "Transparent engineering boundaries and the evolution toward structured learning roadmaps.")
+    add_header(s9, "Module 8 & Scientific Integrity", "Goal-Oriented Learning Paths, Dashboard & Boundary Disclosures",
+               "Genuine Module 8 learning views alongside transparent engineering and dataset limitations.")
     
-    # Left Card: Known Limitations & Boundaries
-    add_card(s9, Inches(0.8), Inches(1.8), Inches(5.6), Inches(5.0))
-    tb_lim = s9.shapes.add_textbox(Inches(1.1), Inches(2.0), Inches(5.0), Inches(4.5))
-    tf_lim = tb_lim.text_frame
-    tf_lim.word_wrap = True
-    
-    p = tf_lim.paragraphs[0]
-    p.text = "Project Scope & Boundary Disclosures"
-    p.font.name = "Segoe UI"
-    p.font.size = Pt(18)
-    p.font.bold = True
-    p.font.color.rgb = CLR_TED_RED
-    p.space_after = Pt(10)
-    
-    lim_points = [
-        ("No Collaborative Filtering", "Public TED datasets lack individual user interaction IDs. Collaborative filtering is accurately unsupported; the platform relies on content-based, semantic, and user profile modeling."),
-        ("Static Catalog Snapshot", "Trained and benchmarked on 2,550 talks published through 2020. Operates as a stable curated catalog without live automated web scraping synchronization."),
-        ("SQLite Concurrency Limits", "While SQLite WAL mode and exponential retry loops handle concurrent access effectively, production multi-node scaling requires migrating to PostgreSQL."),
-        ("Pending Human Studies", "The 4-point qualitative survey template is fully implemented in code, but live crowdsourced human evaluation remains pending future deployment."),
-    ]
-    for h, b in lim_points:
-        p = tf_lim.add_paragraph()
-        p.text = f"• {h}: "
-        p.font.bold = True
-        p.font.size = Pt(12)
-        p.font.color.rgb = CLR_TEXT_DARK
-        run = p.add_run()
-        run.text = b
-        run.font.bold = False
-        run.font.color.rgb = CLR_TEXT_MUTED
-        p.space_after = Pt(6)
-        
-    # Right Card: Phase 2 Pedagogical Architecture
-    add_card(s9, Inches(6.8), Inches(1.8), Inches(5.7), Inches(5.0))
-    tb_p2 = s9.shapes.add_textbox(Inches(7.1), Inches(2.0), Inches(5.1), Inches(4.5))
+    # Left Card: Module 8 Dashboard + Path Screenshots & Calibration
+    add_card(s9, Inches(0.8), Inches(1.75), Inches(6.2), Inches(5.15))
+    tb_p2 = s9.shapes.add_textbox(Inches(1.0), Inches(1.88), Inches(5.8), Inches(1.5))
     tf_p2 = tb_p2.text_frame
     tf_p2.word_wrap = True
     
     p = tf_p2.paragraphs[0]
-    p.text = "Phase 2: Pedagogical Learning Progression"
+    p.text = "Module 8: Learning Paths & Analytics Dashboard"
     p.font.name = "Segoe UI"
-    p.font.size = Pt(18)
+    p.font.size = Pt(15)
     p.font.bold = True
     p.font.color.rgb = CLR_ACCENT_PURPLE
-    p.space_after = Pt(10)
+    p.space_after = Pt(4)
     
     p2_points = [
-        ("Pedagogical Complexity Profiling", "Implemented automated complexity scoring combining lexical diversity (MATTR), speaking pace (WPM), and domain specialization."),
-        ("Curriculum Stage Sequencing", "Calibrated monotonic progression across all 3 stages: Foundational (<0.35, 664 talks), Intermediate (0.35–0.48, 1,543 talks), and Specialized (>=0.48, 343 talks)."),
-        ("Safe Transactional Deletion", "Architected delete_goal_path service that atomically merges accumulated dwell time and ratings into general progress before path removal."),
-        ("Adaptive Journey & Telemetry", "Dynamic 'Next Best Talk' adaptive re-ranking engine with composite uniqueness on (user, client_event_id) for idempotent telemetry."),
+        ("3-Stage Calibration", "Foundational (<0.35: 664), Intermediate (0.35–0.48: 1,543), Specialized (>=0.48: 343 talks)."),
+        ("DB-Backed Metrics", "Real watch counts, saved talks, dwell time, completion triggers & safe merge on path delete."),
     ]
     for h, b in p2_points:
         p = tf_p2.add_paragraph()
         p.text = f"✔ {h}: "
         p.font.bold = True
-        p.font.size = Pt(12)
+        p.font.size = Pt(10)
         p.font.color.rgb = CLR_TEXT_DARK
         run = p.add_run()
         run.text = b
         run.font.bold = False
         run.font.color.rgb = CLR_TEXT_MUTED
-        p.space_after = Pt(6)
+        p.space_after = Pt(2)
+
+    dash_img = os.path.join(SCREENSHOTS_DIR, "11_learning_dashboard.png")
+    path_img = os.path.join(SCREENSHOTS_DIR, "12_learning_path_detail.png")
+    if os.path.exists(dash_img):
+        s9.shapes.add_picture(dash_img, Inches(1.0), Inches(3.25), width=Inches(2.85), height=Inches(1.9))
+    if os.path.exists(path_img):
+        s9.shapes.add_picture(path_img, Inches(3.98), Inches(3.25), width=Inches(2.85), height=Inches(1.9))
+
+    tb_cap = s9.shapes.add_textbox(Inches(1.0), Inches(5.25), Inches(5.8), Inches(1.5))
+    tf_cap = tb_cap.text_frame
+    tf_cap.word_wrap = True
+    p = tf_cap.paragraphs[0]
+    p.text = "Left: Authenticated Learning Dashboard (/learning/) with DB metrics & stage legend. Right: Interactive Goal Path Roadmap (/learning/paths/<id>/)."
+    p.font.name = "Segoe UI"
+    p.font.size = Pt(9.5)
+    p.font.color.rgb = CLR_TEXT_MUTED
+    p.space_after = Pt(6)
+    p = tf_cap.add_paragraph()
+    p.text = "All timestamps, completion states, and progress bars come directly from GoalPath, LearningGoal, and TalkProgress ORM records."
+    p.font.name = "Segoe UI"
+    p.font.size = Pt(9.5)
+    p.font.bold = True
+    p.font.color.rgb = CLR_ACCENT_GREEN
+        
+    # Right Card: Limitations & Boundary Disclosures
+    add_card(s9, Inches(7.2), Inches(1.75), Inches(5.3), Inches(5.15))
+    tb_lim = s9.shapes.add_textbox(Inches(7.45), Inches(1.92), Inches(4.85), Inches(4.8))
+    tf_lim = tb_lim.text_frame
+    tf_lim.word_wrap = True
+    
+    p = tf_lim.paragraphs[0]
+    p.text = "Limitations & Scientific Boundaries"
+    p.font.name = "Segoe UI"
+    p.font.size = Pt(16)
+    p.font.bold = True
+    p.font.color.rgb = CLR_TED_RED
+    p.space_after = Pt(8)
+    
+    lim_points = [
+        ("Static Catalog Snapshot", "2,550 curated talks published through 2020 without automated live scraping."),
+        ("Collaborative Filtering Scope", "Public Kaggle TED dataset lacks external user IDs, so offline CF cannot be benchmarked; runtime Item-Item + SVD CF relies on in-app UserInteraction logs with cold-start fallback."),
+        ("Proxy & Offline Human Eval", "Offline benchmarks rely on editorial related_talks; 200/200 offline grades were scored by one internal evaluator (live participant study at /recommendations/evaluate/)."),
+        ("Single-Node SQLite", "SQLite WAL + retry handles local traffic cleanly; Postgres + Gunicorn Docker config requires cloud rollout for multi-node concurrency."),
+    ]
+    for h, b in lim_points:
+        p = tf_lim.add_paragraph()
+        p.text = f"• {h}: "
+        p.font.bold = True
+        p.font.size = Pt(10.5)
+        p.font.color.rgb = CLR_TEXT_DARK
+        run = p.add_run()
+        run.text = b
+        run.font.bold = False
+        run.font.color.rgb = CLR_TEXT_MUTED
+        p.space_after = Pt(7)
 
     # =========================================================================
     # SLIDE 10: Conclusion & Practical Impact (Module 7)
@@ -801,7 +819,7 @@ def build_presentation():
     tf_c.word_wrap = True
     
     p = tf_c.paragraphs[0]
-    p.text = "CONCLUSION & PRACTICAL CONTRIBUTIONS"
+    p.text = "CONCLUSION & SYSTEM VALIDATION"
     p.font.name = "Segoe UI"
     p.font.size = Pt(11)
     p.font.bold = True
@@ -809,7 +827,7 @@ def build_presentation():
     p.space_after = Pt(4)
     
     p = tf_c.add_paragraph()
-    p.text = "TEDMind: A Production-Minded Milestone in Recommender Systems"
+    p.text = "TEDMind: Verified Across ML, Web UI & Academic Documentation"
     p.font.name = "Segoe UI"
     p.font.size = Pt(24)
     p.font.bold = True
@@ -817,14 +835,14 @@ def build_presentation():
     
     # 3 Summary Cards
     conclusions = [
-        ("Engineering Rigor & Quality",
-         "Delivered 126 automated tests (100% pass rate) spanning data ingestion, vector algebra, ranking metrics, Django views, REST APIs, and database concurrency.\n\nSafe progress merging across all migrations and test cycles.",
+        ("178/178 Tests & Checks Passing",
+         "Verified across 47 core ML/reproducibility pytest, 35 Module 5 evaluation pytest, and 96 Django full-stack web, security, API, and UI integration tests.\n\nZero console/JS exceptions; mobile 390px layout verified.",
          CLR_ACCENT_GREEN),
-        ("Pedagogical Innovation",
-         "Demonstrated that recommendation engines can transcend passive clickbait by combining lexical precision, transformer embeddings, MMR diversity (+20.6%), and cognitive complexity progression.",
+        ("Unified UI + Protected Player",
+         "Upgraded dark-navy sidebar UI, Light/Dark themes, Home Continue Watching & Paths, Explore sorting, Key Takeaways, and Dashboard analytics while preserving protected thumbnails & TED embed playback.",
          CLR_ACCENT_BLUE),
-        ("Skills & Industry Competence",
-         "Mastered advanced NLP pipelines, vector space geometry, thread-safe singleton architectures, database transaction isolation, and academic evaluation governance.",
+        ("Practical Impact & Next Work",
+         "Transforms 2,550 TED talks from passive streaming into explainable goal-oriented learning journeys; next horizon includes Postgres multi-user deployment and expanded participant evaluation studies.",
          CLR_ACCENT_PURPLE),
     ]
     

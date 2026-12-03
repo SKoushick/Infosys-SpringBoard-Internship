@@ -4,6 +4,26 @@ All notable changes to the TEDMind platform are documented here.
 
 ---
 
+## [2.3.0] - 2026-12-02 — UI Showcase Integration & Dark/Light Mode
+
+### Added & Upgraded (Preserving Media & Playback Features)
+- **Light & Dark Theme Toggle:** Added anti-flash pre-paint `localStorage` hook (`tedmind-theme`), topbar + sidebar toggle buttons (`.btn-theme-toggle`), and `[data-theme="dark"]` CSS styles in `static/css/tedmind.css` and `static/js/tedmind.js`.
+- **Home & Explore Upgrades:** Added `"Discover. Learn. Grow."` eyebrow and DB-backed `Continue Watching` section (`TalkProgress(status="in_progress")`) on Home; added real catalog `sort` (`relevance`, `views`, `newest`, `duration`) and Topic Filters sidebar on Explore Talks.
+- **Talk Detail, Saved Talks & Dashboard Analytics:** Added Share button and catalog-derived `Key Takeaways` on Talk Detail; added `All / To Watch / Watched` filter bar backed by `ViewingHistory` + `TalkProgress(status="completed")` on Saved Talks; added real DB metrics (`Talks Watched`, `Saved Talks`, `Completed Paths`, `Tracked Learning Time`), `Your Topic Interests`, and `Recent Learning Activity` to Learning Dashboard plus `first_name` / `last_name` editing in Profile.
+
+---
+
+## [2.2.0] - 2026-12-01 — Full Audit Hardening, Reproducibility & UI Polish
+
+### Added & Fixed
+- **Reproducible ML Artifacts:** Added `scripts/prepare_artifacts.py`, `scripts/verify_artifacts.py`, Django `prepare_artifacts` / `check_artifacts` commands, `talk_ids_manifest.npy`, and `dataset_fingerprint` verification in `FeaturePipeline`.
+- **Recommender Signal Fusion & CF:** Wired `mmr_lambda` slider end-to-end; combined `seed_talk_id` + `interests` + `query_text` + `liked_talk_ids` in `hybrid` mode; unified writes into `UserInteraction` while preserving legacy `UserFeedback` dislike exclusion; added DB-drift CF sync and `UserProfile.recommendations_enabled` enforcement.
+- **Database Constraints & Migrations:** Restored conditional `UniqueConstraint`s on `SavedTalk` (`unique_savedtalk_user_talk`, `unique_savedtalk_session_talk`) and guest `UserInteraction` via safe deduplicating Migration `0007`.
+- **Security & Validation:** Defaulted `DJANGO_DEBUG` to `False` fail-closed; enforced `@require_POST` + CSRF on `toggle_save` and `logout`; removed `@csrf_exempt` from session-authenticated mutating APIs; validated login/referer redirects, collection IDs, talk IDs, pagination params, and heartbeat dwell/membership/rate limits; restricted dashboard evaluator PII to staff.
+- **Learning Completion & CI:** Added `mark_talk_completed` (`POST /learning/paths/<id>/talks/<id>/complete/` and `/api/learning/paths/<id>/complete/`), hardened PostgreSQL config fail-loudly, reconciled Module 5 human evaluation JSON/CSV reports, and added `.github/workflows/ci.yml`.
+
+---
+
 ## [2.0.0] - 2026-11-17 — Production Transformation
 
 ### Added

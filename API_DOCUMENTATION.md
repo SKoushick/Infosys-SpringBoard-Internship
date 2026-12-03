@@ -2,14 +2,14 @@
 
 Base URL: `/api/`  
 Format: JSON (`application/json`)  
-Authentication: Session / Cookie / Optional Token
+Authentication: Django Session / Cookie Auth (`X-CSRFToken` required on all session-authenticated mutating endpoints; `/api/recommendations/generate/` is explicitly stateless read-only).
 
 ---
 
 ## 1. System Health
 
 ### `GET /api/health/`
-Checks engine and model readiness.
+Checks engine and model readiness (returns `200 OK` when artifacts are loaded, `503 Service Unavailable` if missing/incompatible).
 
 **Response (200 OK):**
 ```json
@@ -34,11 +34,11 @@ Checks engine and model readiness.
 Returns a paginated list of TED talks with optional search filters.
 
 **Parameters:**
-- `q`: Substring search query in title and description (optional)
-- `tag`: Filter by specific topic tag (optional)
+- `q`: Multi-field ranked search query across title, tags, speaker, occupation, event, description, and transcript with query expansion and typo tolerance (optional)
+- `tag`: Filter by normalized exact topic tag (optional)
 - `speaker`: Filter by speaker name (optional)
-- `page`: Page index (default: 1)
-- `per_page`: Items per page (default: 12, max: 50)
+- `page`: Page index >= 1 (default: 1; returns `400` if invalid)
+- `per_page`: Items per page between 1 and 50 (default: 12; returns `400` if invalid)
 
 **Response (200 OK):**
 ```json
@@ -134,4 +134,15 @@ Returns the list of saved talks for the current user or guest session.
 ```
 
 ### `DELETE /api/users/me/saved/{talk_id}/`
-Removes the specified talk from saved bookmarks.
+Removes the specified talk from saved bookmarks (requires valid CSRF header).
+
+---
+
+## 5. User Feedback, Learning Goals, Pathways & Telemetry (CSRF-Protected)
+- `POST /api/feedback/`: Records unified explicit sentiment (`like`, `dislike`, `not_interested`, `more_like_this`) into `UserInteraction` and checks batch CF refresh.
+- `GET/POST /api/learning/goals/`: Lists user learning goals or validates (`talk_count` 1–20, `target_topics` strings, `target_stage`) and synthesizes a multi-stage `GoalPath`.
+- `GET/DELETE /api/learning/goals/{goal_id}/`: Retrieves goal details or deletes with transactional progress merge.
+- `GET/DELETE /api/learning/paths/{path_id}/`: Retrieves adaptive path progress or deletes path while merging `TalkProgress` into general catalog history.
+- `GET /api/learning/paths/{path_id}/next/`: Returns adaptive next recommended talk.
+- `POST /api/learning/paths/{path_id}/complete/`: Marks an assigned talk completed (`100%`) and promotes path/goal status when finished.
+- `POST /api/learning/heartbeat/`: Records idempotent video dwell telemetry (`1 <= dwell_increment <= 300`, catalog & `GoalPathItem` membership validation, `429` burst rate limiting).

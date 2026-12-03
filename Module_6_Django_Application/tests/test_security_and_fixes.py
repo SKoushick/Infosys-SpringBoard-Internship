@@ -18,11 +18,13 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.recommendations.services import get_recommender_service
 from apps.talks.models import (
+    Collection,
     GoalPath,
     GoalPathItem,
     HumanEvaluation,
@@ -345,3 +347,105 @@ class FullAuditSecurityAndFixTests(TestCase):
         )
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("ImproperlyConfigured", proc.stderr)
+
+    def test_saved_talk_unique_constraints_user_and_guest(self):
+        """Conditional UniqueConstraints prevent duplicate bookmarks for both users and guest sessions."""
+        SavedTalk.objects.create(user=self.user, talk_id=1, title="Talk 1", speaker="Speaker 1")
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                SavedTalk.objects.create(user=self.user, talk_id=1, title="Talk 1", speaker="Speaker 1")
+
+        SavedTalk.objects.create(user=None, session_key="guest-sess-a", talk_id=1, title="Talk 1", speaker="Speaker 1")
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                SavedTalk.objects.create(user=None, session_key="guest-sess-a", talk_id=1, title="Talk 1", speaker="Speaker 1")
+
+        # Separate guest session saving same talk succeeds cleanly
+        other_guest = SavedTalk.objects.create(user=None, session_key="guest-sess-b", talk_id=1, title="Talk 1", speaker="Speaker 1")
+        self.assertIsNotNone(other_guest.pk)
+
+    def test_collection_ajax_and_pagination_validation(self):
+        """Collection IDs, talk IDs, API pagination, and invalid explore pages return safe responses without 500s."""
+        col = Collection.objects.create(user=self.user, title="Study List")
+        self.client.login(username="audit_learner", password=self.password)
+        add_url = reverse("talks:add_to_collection_ajax")
+
+        self.assertEqual(self.client.post(add_url, {"collection_id": "abc", "talk_id": 1}).status_code, 400)
+        self.assertEqual(self.client.post(add_url, {"collection_id": col.id, "talk_id": "abc"}).status_code, 400)
+        self.assertEqual(self.client.post(add_url, {"collection_id": col.id, "talk_id": -5}).status_code, 400)
+        self.assertEqual(self.client.post(add_url, {"collection_id": col.id, "talk_id": 999999}).status_code, 404)
+
+        talks_api = reverse("api:talks_list")
+        self.assertEqual(self.client.get(talks_api, {"page": 0}).status_code, 400)
+        self.assertEqual(self.client.get(talks_api, {"page": "bad"}).status_code, 400)
+        self.assertEqual(self.client.get(talks_api, {"per_page": 999}).status_code, 400)
+
+        sim_api = reverse("api:talk_similar", kwargs={"talk_id": 1})
+        self.assertEqual(self.client.get(sim_api, {"method": "bogus"}).status_code, 400)
+        self.assertEqual(self.client.get(sim_api, {"top_k": 99}).status_code, 400)
+
+        explore_url = reverse("talks:explore")
+        for bad_page in ("-5", "abc", "999999"):
+            resp = self.client.get(explore_url, {"page": bad_page})
+            self.assertEqual(resp.status_code, 200)
+
+    def test_debug_defaults_false_without_env(self):
+        """Without DJANGO_DEBUG or .env, settings.py must fail closed with DEBUG=False and require DJANGO_SECRET_KEY."""
+        settings_path = Path(__file__).resolve().parent.parent / "config" / "settings.py"
+        env = os.environ.copy()
+        env.pop("DJANGO_DEBUG", None)
+        env.pop("DJANGO_SECRET_KEY", None)
+        probe_script = "\n".join([
+            "import dotenv, importlib.util",
+            "dotenv.load_dotenv = lambda *a, **kw: False",
+            f"spec = importlib.util.spec_from_file_location('test_prod_defaults', {str(settings_path)!r})",
+            "mod = importlib.util.module_from_spec(spec)",
+            "spec.loader.exec_module(mod)",
+        ])
+        proc = subprocess.run(
+            [sys.executable, "-c", probe_script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("DJANGO_SECRET_KEY", proc.stderr)
+
+    def test_all_recommendation_modes_and_dislike_exclusion(self):
+        """Verify tfidf, semantic, hybrid, MMR on/off, combined signals, and disliked talk exclusion."""
+        SavedTalk.objects.create(user=self.user, talk_id=7, title="Simplicity sells", speaker="David Pogue")
+        UserInteraction.objects.create(user=self.user, talk_id=2, interaction_type="dislike")
+        self.client.login(username="audit_learner", password=self.password)
+
+        for method in ("tfidf", "semantic", "hybrid"):
+            for apply_mmr in ("1", "0"):
+                recs = self.service.recommend_by_interests(
+                    user_interests=["technology", "education"],
+                    query_text="creativity and future learning",
+                    liked_talk_ids=[7],
+                    disliked_talk_ids=[2],
+                    method=method,
+                    top_k=5,
+                    apply_mmr=(apply_mmr == "1"),
+                )
+                rec_ids = [r["talk_id"] for r in recs]
+                self.assertEqual(len(rec_ids), 5)
+                self.assertEqual(len(rec_ids), len(set(rec_ids)))
+                self.assertNotIn(2, rec_ids)
+                self.assertNotIn(7, rec_ids)
+
+                seed_recs = self.service.recommend_for_talk(
+                    seed_talk_id=1,
+                    method=method,
+                    top_k=5,
+                    apply_mmr=(apply_mmr == "1"),
+                    exclude_talk_ids={2},
+                    user_interests=["education"],
+                    query_text="design thinking",
+                )
+                seed_rec_ids = [r["talk_id"] for r in seed_recs]
+                self.assertEqual(len(seed_rec_ids), 5)
+                self.assertEqual(len(seed_rec_ids), len(set(seed_rec_ids)))
+                self.assertNotIn(1, seed_rec_ids)
+                self.assertNotIn(2, seed_rec_ids)

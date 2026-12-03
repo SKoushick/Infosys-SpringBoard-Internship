@@ -74,11 +74,20 @@ This document details the relational schema implemented in Django for the TEDMin
 | `is_liked` | Boolean | Default `True` | Positive interaction flag |
 | `created_at` | DateTime | Auto now add | Creation timestamp |
 
+- **`talks_savedtalk`**: Supports conditional database uniqueness constraints: `(user_id, talk_id)` when `user_id IS NOT NULL`, and `(session_key, talk_id)` when `user_id IS NULL AND session_key IS NOT NULL`.
+
 ### 2.3 `talks_collection` & `talks_collectionitem`
 - **`talks_collection`**: User-curated playlists. Unique together on `(user_id, title)`.
 - **`talks_collectionitem`**: Talk items within collections. Unique together on `(collection_id, talk_id)`.
 
-### 2.4 `talks_viewinghistory` & `talks_userfeedback`
-- **`talks_viewinghistory`**: Tracks user presentation visits with timestamps for dynamic candidate scoring.
-- **`talks_userfeedback`**: Captures explicit user feedback (`like`, `dislike`, `not_interested`) to exclude disliked items.
+### 2.4 `talks_viewinghistory`, `talks_userfeedback`, `talks_userinteraction`, & `talks_humanevaluation`
+- **`talks_viewinghistory`**: Tracks user presentation visits with timestamps.
+- **`talks_userfeedback`**: Legacy explicit feedback table (read for backward-compatible dislike exclusion).
+- **`talks_userinteraction`**: Unified interaction log (`like`, `dislike`, `save`, `watched`, `rate`, `feedback`) with conditional unique constraints for authenticated users and guest sessions.
+- **`talks_humanevaluation`**: 4-dimensional human participant evaluation submissions (`relevance_rating`, `usefulness_rating`, `novelty_rating`, `would_watch`).
 - **`talks_recommendationevent`**: Audits query parameters, chosen model, latency, and recommended talk IDs.
+
+### 2.5 Phase 2 Learning Tables (`talks_learninggoal`, `talks_goalpath`, `talks_goalpathitem`, `talks_talkprogress`, `talks_talkprogressheartbeatevent`)
+- **`talks_learninggoal`**: User goals (`status` + `is_active` synchronized via `CheckConstraint`).
+- **`talks_goalpath` / `talks_goalpathitem`**: Ordered multi-stage learning pathways (`foundational`, `intermediate`, `specialized`).
+- **`talks_talkprogress` & `talks_talkprogressheartbeatevent`**: Path-scoped and general progress records (`status`/`completion_percent` `CheckConstraint`) plus idempotent UUID-deduplicated heartbeat event logs.

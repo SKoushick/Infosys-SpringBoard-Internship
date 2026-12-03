@@ -2,7 +2,7 @@
 
 ## 1. Executive Architecture Summary
 
-TEDMind is an AI-powered personalized TED Talk discovery and recommendation platform built with Python, Django 5.2, Scikit-Learn, and PyTorch (Sentence-BERT). It processes 2,550 curated TED presentations using a multi-signal architecture combining lexical features (multi-field TF-IDF) and dense semantic representations (`sentence-transformers/all-MiniLM-L6-v2`) reranked via Maximal Marginal Relevance (MMR) for diversity.
+TEDMind is an AI-powered personalized TED Talk discovery and recommendation platform built with Python, Django 5.2, Scikit-Learn, and PyTorch (Sentence-BERT). It processes 2,550 curated TED presentations using a multi-signal architecture combining lexical features (multi-field TF-IDF), dense semantic representations (`sentence-transformers/all-MiniLM-L6-v2`), incremental collaborative filtering (Item-Item cosine + SVD trained on `UserInteraction` logs with cold-start fallback), and Maximal Marginal Relevance (MMR) diversity reranking.
 
 ```
                           ┌────────────────────────┐
@@ -57,7 +57,7 @@ Given a user query vector $q$, candidate talks $d_i$ are scored using a linear c
 $$S(q, d_i) = w_{\text{tfidf}} \cdot \text{Sim}_{\text{lexical}}(q_{\text{tfidf}}, d_{i,\text{tfidf}}) + w_{\text{semantic}} \cdot \text{Sim}_{\text{semantic}}(q_{\text{sbert}}, d_{i,\text{sbert}})$$
 
 Where:
-- $w_{\text{tfidf}} = 0.5$ and $w_{\text{semantic}} = 0.5$ for default hybrid mode.
+- Configured `RecommenderConfig` weights are $w_{\text{tfidf}} = 0.40$, $w_{\text{semantic}} = 0.40$, and $w_{\text{cf}} = 0.20$; when collaborative interaction signals are absent (cold start), `HybridRecommender` dynamically normalizes weights to $w_{\text{tfidf}} = 0.50$ and $w_{\text{semantic}} = 0.50$, plus additive topic interest boosts ($\le 0.30$).
 - Pure modes set weights dynamically to $(1.0, 0.0)$ or $(0.0, 1.0)$.
 
 ### 2.2 Maximal Marginal Relevance (MMR)

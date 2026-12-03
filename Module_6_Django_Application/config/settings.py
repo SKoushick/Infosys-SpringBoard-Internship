@@ -32,8 +32,8 @@ for p in (str(SRC_DIR), str(BASE_DIR), str(BASE_DIR / "apps")):
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
-# Debug Mode
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("true", "1", "yes")
+# Debug Mode (fail-safe: defaults to False unless DJANGO_DEBUG=True is configured)
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("true", "1", "yes")
 
 # Secret Key
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")

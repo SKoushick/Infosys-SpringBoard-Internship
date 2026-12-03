@@ -13,10 +13,11 @@
 Following creation of the comprehensive audit report in `docs/audit/TEDMind_Full_Project_Audit.md`, all identified engineering, ML reproducibility, recommender signal, learning workflow, security, deployment, evaluation-integrity, UI truthfulness/accessibility, CI, and documentation gaps were resolved across the codebase without deleting existing features, altering core recommendation algorithms, or committing/pushing changes.
 
 Across the final verified workspace:
-- **Core ML & Artifact Reproducibility (`pytest tests -q`):** **47 / 47 passed** (in `103.35s`)
-- **Module 5 Evaluation (`pytest Module_5_Evaluation_Metrics/tests -q`):** **35 / 35 passed** (in `47.28s`)
-- **Module 6 Django Web, API, Learning & Security (`python manage.py test tests --verbosity=2`):** **88 / 88 passed** (in `230.110s`)
-- **Grand Total Automated Tests:** **170 / 170 passed (0 failures, 0 skipped)**
+- **Core ML & Artifact Reproducibility (`pytest tests -q`):** **47 / 47 passed** (in `101.12s`)
+- **Module 5 Evaluation (`pytest Module_5_Evaluation_Metrics/tests -q`):** **35 / 35 passed** (in `39.04s`)
+- **Module 6 Django Web, API, Learning & Security (`python manage.py test tests --verbosity=2`):** **96 / 96 passed** (in `449.667s`)
+- **Grand Total Automated Tests:** **178 / 178 passed (0 failures, 0 skipped)**
+- **Migration & Database Constraints:** Safe Migration `0007_savedtalk_and_interaction_unique_constraints` added with pre-constraint deduplication (`RunPython`), conditional `UniqueConstraint`s for `SavedTalk` (`unique_savedtalk_user_talk`, `unique_savedtalk_session_talk`) and guest `UserInteraction` (`unique_session_talk_interaction`), `DEBUG` defaulted fail-closed to `False`, and strict validation added on `add_to_collection_ajax`, `api_talks_list`, and `api_talk_similar`.
 - **Django Checks & Artifact Checks:** `manage.py check` (`0` issues), `manage.py makemigrations --check --dry-run` (`No changes detected`), `manage.py migrate --plan` (`No planned migration operations`), `manage.py collectstatic --noinput` (`129 static files copied`), `scripts/verify_artifacts.py` and `manage.py check_artifacts` (`ready: true`, `2550` talks, fingerprint `4f3dafa046320710`, TF-IDF `(2550, 44613)`, embeddings `(2550, 384)`).
 - **Host Limitation Explicitly Disclosed:** `docker` CLI is not installed on this Windows host, so `Dockerfile` and `docker-compose.yml` could not be built or booted locally; container configuration correctness was verified by static inspection and host Python checks instead.
 
@@ -69,9 +70,9 @@ Across the final verified workspace:
 
 | Check | Command | Observed Result |
 |---|---|---|
-| Core ML & Artifact Prep Pytest | `.\venv\Scripts\python.exe -m pytest tests -q` | **47 passed in 103.35s** (exit 0) |
-| Module 5 Evaluation Pytest | `.\venv\Scripts\python.exe -m pytest Module_5_Evaluation_Metrics/tests -q` | **35 passed in 47.28s** (exit 0) |
-| Django Full Suite | `cd Module_6_Django_Application; ..\venv\Scripts\python.exe manage.py test tests --verbosity=2` | **Ran 88 tests in 230.110s — OK** (exit 0) |
+| Core ML & Artifact Prep Pytest | `.\venv\Scripts\python.exe -m pytest tests -q` | **47 passed in 101.12s** (exit 0) |
+| Module 5 Evaluation Pytest | `.\venv\Scripts\python.exe -m pytest Module_5_Evaluation_Metrics/tests -q` | **35 passed in 39.04s** (exit 0) |
+| Django Full Suite | `cd Module_6_Django_Application; ..\venv\Scripts\python.exe manage.py test tests --verbosity=2` | **Ran 96 tests in 449.667s — OK** (exit 0) |
 | Django System Check | `..\venv\Scripts\python.exe manage.py check` | `System check identified no issues (0 silenced).` |
 | Migration Drift Check | `..\venv\Scripts\python.exe manage.py makemigrations --check --dry-run` | `No changes detected` |
 | Migration Plan Check | `..\venv\Scripts\python.exe manage.py migrate --plan` | `No planned migration operations.` |

@@ -22,16 +22,16 @@
   <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white">
     <div class="card-body p-3 p-md-4">
       <form action="{% url 'talks:explore' %}" method="GET" class="row g-3 align-items-end">
-        <div class="col-md-5 col-12">
-          <label class="form-label small fw-semibold text-muted mb-1">Search Keywords & Themes</label>
+        <div class="col-md-4 col-12">
+          <label class="form-label small fw-semibold text-muted mb-1">Search Keywords &amp; Themes</label>
           <div class="input-group">
             <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-            <input type="text" name="q" value="{{ query }}" class="form-control border-start-0" placeholder="Title, concept, or description...">
+            <input type="text" name="q" value="{{ query }}" class="form-control border-start-0" placeholder="Title, speaker, transcript...">
           </div>
         </div>
 
-        <div class="col-md-3 col-sm-6 col-12">
-          <label class="form-label small fw-semibold text-muted mb-1">Filter by Topic Tag</label>
+        <div class="col-md-2 col-sm-6 col-12">
+          <label class="form-label small fw-semibold text-muted mb-1">Topic Tag</label>
           <select name="tag" class="form-select">
             <option value="">All Topics</option>
             {% for tag_item, count in top_tags %}
@@ -47,9 +47,19 @@
           <input type="text" name="speaker" value="{{ selected_speaker }}" class="form-control" placeholder="e.g. Ken Robinson">
         </div>
 
-        <div class="col-md-2 col-12 d-flex gap-2">
+        <div class="col-md-2 col-sm-6 col-12">
+          <label class="form-label small fw-semibold text-muted mb-1">Sort By</label>
+          <select name="sort" class="form-select">
+            <option value="relevance" {% if selected_sort == 'relevance' or not selected_sort %}selected{% endif %}>Most Relevant</option>
+            <option value="views" {% if selected_sort == 'views' %}selected{% endif %}>Most Viewed</option>
+            <option value="newest" {% if selected_sort == 'newest' %}selected{% endif %}>Newest Talks</option>
+            <option value="duration" {% if selected_sort == 'duration' %}selected{% endif %}>Shortest Duration</option>
+          </select>
+        </div>
+
+        <div class="col-md-2 col-sm-6 col-12 d-flex gap-2">
           <button type="submit" class="btn btn-ted w-100">Filter</button>
-          {% if query or selected_tag or selected_speaker %}
+          {% if query or selected_tag or selected_speaker or selected_sort != 'relevance' %}
           <a href="{% url 'talks:explore' %}" class="btn btn-outline-secondary" title="Reset Filters"><i class="bi bi-x-lg"></i></a>
           {% endif %}
         </div>
@@ -58,33 +68,56 @@
       <!-- Quick Topic Filter Chips -->
       <div class="d-flex flex-wrap align-items-center gap-1 mt-3 pt-3 border-top">
         <span class="text-muted small fw-semibold me-2">Quick Filters:</span>
-        <a href="{% url 'talks:explore' %}?tag=technology" class="filter-chip-pill {% if selected_tag == 'technology' %}active{% endif %}">#technology</a>
-        <a href="{% url 'talks:explore' %}?tag=science" class="filter-chip-pill {% if selected_tag == 'science' %}active{% endif %}">#science</a>
-        <a href="{% url 'talks:explore' %}?tag=culture" class="filter-chip-pill {% if selected_tag == 'culture' %}active{% endif %}">#culture</a>
-        <a href="{% url 'talks:explore' %}?tag=global+issues" class="filter-chip-pill {% if selected_tag == 'global issues' %}active{% endif %}">#global issues</a>
-        <a href="{% url 'talks:explore' %}?tag=design" class="filter-chip-pill {% if selected_tag == 'design' %}active{% endif %}">#design</a>
-        <a href="{% url 'talks:explore' %}?tag=business" class="filter-chip-pill {% if selected_tag == 'business' %}active{% endif %}">#business</a>
-        <a href="{% url 'talks:explore' %}?tag=psychology" class="filter-chip-pill {% if selected_tag == 'psychology' %}active{% endif %}">#psychology</a>
+        <a href="{% url 'talks:explore' %}?tag=technology&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'technology' %}active{% endif %}">#technology</a>
+        <a href="{% url 'talks:explore' %}?tag=science&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'science' %}active{% endif %}">#science</a>
+        <a href="{% url 'talks:explore' %}?tag=culture&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'culture' %}active{% endif %}">#culture</a>
+        <a href="{% url 'talks:explore' %}?tag=global+issues&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'global issues' %}active{% endif %}">#global issues</a>
+        <a href="{% url 'talks:explore' %}?tag=design&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'design' %}active{% endif %}">#design</a>
+        <a href="{% url 'talks:explore' %}?tag=business&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'business' %}active{% endif %}">#business</a>
+        <a href="{% url 'talks:explore' %}?tag=psychology&sort={{ selected_sort|default:'relevance'|urlencode }}" class="filter-chip-pill {% if selected_tag == 'psychology' %}active{% endif %}">#psychology</a>
       </div>
 
       <!-- Active Filters Display -->
-      {% if query or selected_tag or selected_speaker %}
+      {% if query or selected_tag or selected_speaker or selected_sort and selected_sort != 'relevance' %}
       <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top small">
         <span class="text-muted">Active Filter Criteria:</span>
         {% if query %}<span class="badge bg-light text-dark border">Query: "{{ query }}"</span>{% endif %}
         {% if selected_tag %}<span class="badge bg-danger-subtle text-danger border">Topic: #{{ selected_tag }}</span>{% endif %}
         {% if selected_speaker %}<span class="badge bg-light text-dark border">Speaker: {{ selected_speaker }}</span>{% endif %}
+        {% if selected_sort and selected_sort != 'relevance' %}<span class="badge bg-light text-dark border">Sort: {{ selected_sort|title }}</span>{% endif %}
         <a href="{% url 'talks:explore' %}" class="text-danger text-decoration-none ms-auto"><i class="bi bi-x-circle me-1"></i>Clear all filters</a>
       </div>
       {% endif %}
     </div>
   </div>
 
+  <div class="row g-4">
+    <!-- Sidebar Topic Filters -->
+    {% if top_tags %}
+    <aside class="col-xl-3 col-lg-4 d-none d-lg-block">
+      <div class="card border-0 shadow-sm rounded-3 p-3 bg-white">
+        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+          <h6 class="fw-bold mb-0"><i class="bi bi-tags text-danger me-1"></i>Browse by Topic</h6>
+          {% if selected_tag %}<a href="{% url 'talks:explore' %}{% if query %}?q={{ query|urlencode }}{% endif %}" class="small text-danger text-decoration-none">Clear</a>{% endif %}
+        </div>
+        <div class="list-group list-group-flush small">
+          {% for t_name, t_count in top_tags|slice:":15" %}
+          <a href="{% url 'talks:explore' %}?tag={{ t_name|urlencode }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_sort %}&sort={{ selected_sort|urlencode }}{% endif %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-2 py-2 border-0 rounded-2 {% if selected_tag == t_name %}active bg-danger text-white{% endif %}">
+            <span class="text-capitalize">#{{ t_name }}</span>
+            <span class="badge {% if selected_tag == t_name %}bg-white text-danger{% else %}bg-light text-muted border{% endif %} rounded-pill">{{ t_count }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+    {% endif %}
+
+    <div class="{% if top_tags %}col-xl-9 col-lg-8{% else %}col-12{% endif %}">
   <!-- Talks Grid -->
   {% if talks %}
   <div class="row g-4 mb-5">
     {% for talk in talks %}
-    <div class="col-lg-4 col-md-6">
+    <div class="col-xl-4 col-md-6">
       <div class="card-talk">
         <!-- Thumbnail Banner with Play Trigger, Event and Duration -->
         {% cycle 'variant-red' 'variant-blue' 'variant-purple' 'variant-teal' as exp_variant silent %}
@@ -138,7 +171,7 @@
     <ul class="pagination justify-content-center">
       {% if has_previous %}
       <li class="page-item">
-        <a class="page-link" href="?page={{ previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker|urlencode }}{% endif %}">
+        <a class="page-link" href="?page={{ previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker|urlencode }}{% endif %}{% if selected_sort %}&sort={{ selected_sort|urlencode }}{% endif %}">
           <i class="bi bi-chevron-left me-1"></i> Previous
         </a>
       </li>
@@ -152,7 +185,7 @@
 
       {% if has_next %}
       <li class="page-item">
-        <a class="page-link" href="?page={{ next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker|urlencode }}{% endif %}">
+        <a class="page-link" href="?page={{ next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if selected_tag %}&tag={{ selected_tag|urlencode }}{% endif %}{% if selected_speaker %}&speaker={{ selected_speaker|urlencode }}{% endif %}{% if selected_sort %}&sort={{ selected_sort|urlencode }}{% endif %}">
           Next <i class="bi bi-chevron-right ms-1"></i>
         </a>
       </li>
@@ -176,6 +209,8 @@
     </div>
   </div>
   {% endif %}
+    </div>
+  </div>
 
 </div>
 {% endblock %}

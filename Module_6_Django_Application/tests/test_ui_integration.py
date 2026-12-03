@@ -8,8 +8,16 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from apps.accounts.models import UserProfile
 from apps.recommendations.services import get_recommender_service
-from apps.talks.models import SavedTalk
+from apps.talks.models import (
+    GoalPath,
+    GoalPathItem,
+    LearningGoal,
+    SavedTalk,
+    TalkProgress,
+    ViewingHistory,
+)
 
 User = get_user_model()
 
@@ -114,8 +122,9 @@ class TEDMindUIIntegrationTests(TestCase):
     def test_saved_library_personalization_and_authenticated_pages(self):
         """Verify authenticated profile, onboarding, saved talks, and library personalization."""
         self.client.login(username="ui_tester", password="StrongTestPassword123!")
+        talk_7_title = self.service.get_talk_by_id(7)["title"]
         SavedTalk.objects.create(user=self.user, talk_id=1, title="Do schools kill creativity?")
-        SavedTalk.objects.create(user=self.user, talk_id=7, title="Simplicity sells")
+        SavedTalk.objects.create(user=self.user, talk_id=7, title=talk_7_title)
 
         # Studio shows profile personalization switch
         resp_form = self.client.get(reverse("recommendations:form"))
@@ -172,3 +181,160 @@ class TEDMindUIIntegrationTests(TestCase):
         self.assertIn("1", media_data)
         self.assertIn("embed.ted.com/talks/", media_data["1"]["embed_url"])
         self.assertTrue(media_data["1"]["thumbnail_url"].startswith("https://"))
+
+    def test_dark_mode_toggle_and_home_continue_watching(self):
+        """Verify dark mode controls/theme persistence hook and DB-backed Continue Watching."""
+        self.client.login(username="ui_tester", password="StrongTestPassword123!")
+        TalkProgress.objects.create(
+            user=self.user,
+            talk_id=1,
+            status="in_progress",
+            completion_percent=35.0,
+            dwell_time_seconds=95,
+        )
+
+        resp = self.client.get(reverse("talks:home"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+        self.assertIn("tedmind-theme", html)
+        self.assertIn("btn-theme-toggle", html)
+        self.assertIn("topbarThemeToggleBtn", html)
+        self.assertIn("Discover. Learn. Grow.", html)
+        self.assertIn("Continue Watching", html)
+        self.assertIn("Topic-Based Discovery", html)
+        self.assertIn("Do schools kill creativity?", html)
+        # Protected player & thumbnail hooks must still be intact
+        self.assertIn("tedPlayerModal", html)
+        self.assertIn("card-talk-thumb", html)
+
+    def test_explore_sorting_topic_sidebar_and_talk_detail_enhancements(self):
+        """Verify Explore sorting, topic filters sidebar, and Talk Detail share + key takeaways."""
+        resp_views = self.client.get(reverse("talks:explore"), {"sort": "views"})
+        self.assertEqual(resp_views.status_code, 200)
+        html_views = resp_views.content.decode("utf-8")
+        self.assertIn("Topic Filters", html_views)
+        self.assertIn('value="views" selected', html_views)
+        self.assertIn("sort=views", html_views)
+        talks_views = resp_views.context["talks"]
+        self.assertGreaterEqual(len(talks_views), 2)
+        self.assertGreaterEqual(talks_views[0]["views"], talks_views[1]["views"])
+
+        resp_dur = self.client.get(reverse("talks:explore"), {"sort": "duration"})
+        self.assertEqual(resp_dur.status_code, 200)
+        talks_dur = resp_dur.context["talks"]
+        self.assertGreaterEqual(len(talks_dur), 2)
+        self.assertLessEqual(
+            talks_dur[0]["duration_minutes"],
+            talks_dur[1]["duration_minutes"],
+        )
+
+        resp_detail = self.client.get(reverse("talks:detail", kwargs={"talk_id": 1}))
+        self.assertEqual(resp_detail.status_code, 200)
+        detail_html = resp_detail.content.decode("utf-8")
+        self.assertIn("shareTalkBtn", detail_html)
+        self.assertIn("Key Takeaways", detail_html)
+        self.assertIn("tedDetailPlayerSection", detail_html)
+        self.assertIn("tedDetailEmbedIframe", detail_html)
+
+    def test_saved_talks_filters_and_learning_dashboard_real_metrics(self):
+        """Verify Saved Talks watched/to_watch filters and DB-backed Learning Dashboard metrics."""
+        self.client.login(username="ui_tester", password="StrongTestPassword123!")
+        talk_7_title = self.service.get_talk_by_id(7)["title"]
+        SavedTalk.objects.create(user=self.user, talk_id=1, title="Do schools kill creativity?")
+        SavedTalk.objects.create(user=self.user, talk_id=7, title=talk_7_title)
+        ViewingHistory.objects.create(
+            user=self.user,
+            talk_id=1,
+        )
+        TalkProgress.objects.create(
+            user=self.user,
+            talk_id=1,
+            status="completed",
+            completion_percent=100.0,
+            dwell_time_seconds=180,
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=self.user)
+        profile.preferred_topics = ["technology", "design"]
+        profile.onboarding_completed = True
+        profile.save()
+        goal = LearningGoal.objects.create(
+            user=self.user,
+            title="Learn creative design thinking",
+            target_topics=["technology", "design"],
+            target_stage="foundational",
+        )
+        path = GoalPath.objects.create(goal=goal, title="Creative Foundations")
+        GoalPathItem.objects.create(
+            goal_path=path,
+            talk_id=1,
+            sequence_order=1,
+            rationale="Foundational creativity talk.",
+        )
+        GoalPathItem.objects.create(
+            goal_path=path,
+            talk_id=7,
+            sequence_order=2,
+            rationale="Design clarity lesson.",
+        )
+        TalkProgress.objects.create(
+            user=self.user,
+            goal_path=path,
+            talk_id=1,
+            status="completed",
+            completion_percent=100.0,
+            dwell_time_seconds=60,
+        )
+
+        resp_watched = self.client.get(reverse("talks:saved"), {"filter": "watched"})
+        self.assertEqual(resp_watched.status_code, 200)
+        html_watched = resp_watched.content.decode("utf-8")
+        self.assertIn("Do schools kill creativity?", html_watched)
+        self.assertNotIn(talk_7_title, html_watched)
+        self.assertEqual(resp_watched.context["watched_count"], 1)
+        self.assertEqual(resp_watched.context["to_watch_count"], 1)
+
+        resp_to_watch = self.client.get(reverse("talks:saved"), {"filter": "to_watch"})
+        self.assertEqual(resp_to_watch.status_code, 200)
+        html_to_watch = resp_to_watch.content.decode("utf-8")
+        self.assertIn(talk_7_title, html_to_watch)
+        self.assertNotIn("Do schools kill creativity?", html_to_watch)
+
+        resp_dash = self.client.get(reverse("talks:learning_dashboard"))
+        self.assertEqual(resp_dash.status_code, 200)
+        html_dash = resp_dash.content.decode("utf-8")
+        self.assertIn("Talks Watched", html_dash)
+        self.assertIn("Tracked Learning Time", html_dash)
+        self.assertIn("Your Topic Interests", html_dash)
+        self.assertIn("Recent Learning Activity", html_dash)
+        self.assertIn("1. Foundational", html_dash)
+        self.assertIn("664 catalog talks", html_dash)
+        self.assertIn("Continue Learning", html_dash)
+        self.assertEqual(resp_dash.context["dashboard_stats"]["saved_talks_count"], 2)
+        self.assertGreaterEqual(resp_dash.context["dashboard_stats"]["talks_watched_count"], 1)
+        self.assertEqual(resp_dash.context["dashboard_stats"]["total_learning_minutes"], 4.0)
+
+        resp_home_with_path = self.client.get(reverse("talks:home"))
+        self.assertEqual(resp_home_with_path.status_code, 200)
+        html_home = resp_home_with_path.content.decode("utf-8")
+        self.assertIn("Recommended Learning Paths", html_home)
+        self.assertIn("Learn creative design thinking", html_home)
+
+    def test_profile_updates_first_and_last_name(self):
+        """Verify Profile view saves first_name and last_name on the user model."""
+        self.client.login(username="ui_tester", password="StrongTestPassword123!")
+        resp = self.client.post(
+            reverse("accounts:profile"),
+            {
+                "first_name": "Koushick",
+                "last_name": "S",
+                "email": "koushick@example.com",
+                "bio": "ML learner",
+                "recommendations_enabled": "on",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Koushick")
+        self.assertEqual(self.user.last_name, "S")
+        self.assertEqual(self.user.email, "koushick@example.com")
