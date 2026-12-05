@@ -72,12 +72,12 @@ Hybrid Multi-Signal (No MMR)           100/100   0.0076  0.0035         0.004   
   2. *Usefulness (1–5)*: Practical learning value and context applicability.
   3. *Novelty (1–5)*: Whether the user had never encountered or thought of this talk.
   4. *Willingness to Watch (Binary)*: Explicit intent to watch (Yes/No).
-- **Live Interface:** Integrated in Django at `/recommendations/evaluate/` with duplicate submission prevention.
-- **Current Status:** `PENDING_HUMAN_EVALUATION` (200 records prepared in template; live crowdsourced participant evaluations ongoing via web application).
+- **Live Interface:** Integrated in Django at `/recommendations/evaluate/` with duplicate submission prevention and `/recommendations/evaluation-dashboard/` for side-by-side comparison.
+- **Current Offline CSV Status (`human_evaluation_status.json`):** `COMPLETED_HUMAN_EVALUATION` (Internal Single-Rater) — `200 / 200` recommendation records across `10` queries graded by `1` internal evaluator (`expert_evaluator_1`). Independent multi-rater crowdsourced evaluation and inter-annotator agreement (Cohen's/Fleiss' $\kappa$, not computable for $n=1$) remain pending.
 
 ---
 
-## 5. Execution Commands
+## 5. Execution Commands & Links
 
 ### Run Master Evaluation Pipeline
 ```powershell
@@ -88,3 +88,7 @@ Hybrid Multi-Signal (No MMR)           100/100   0.0076  0.0035         0.004   
 ```powershell
 .\venv\Scripts\python.exe -m pytest Module_5_Evaluation_Metrics/tests -q
 ```
+
+- **Dependencies:** Consumes `ted_talks_features.csv` and Module 3/4 artifacts via `src/ted_recommender/`.
+- **Outputs:** Benchmarks, plots, and JSON reports saved under `Module_5_Evaluation_Metrics/results/`.
+- **Related Docs:** [Root README](../README.md) · [Evaluation Report](../docs/MODULE_5_EVALUATION_REPORT.md) · [Testing Guide](../TESTING.md)

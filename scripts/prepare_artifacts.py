@@ -14,6 +14,7 @@ Generates from the project dataset (without fabricating data):
 from __future__ import annotations
 
 import argparse
+import gc
 import logging
 import sys
 from pathlib import Path
@@ -153,6 +154,13 @@ def prepare_all_artifacts(
             embeddings_dir=mirror_models_dir,
         )
 
+    tfidf_shape = list(combined.shape)
+    embeddings_shape = list(embeddings.shape) if embeddings is not None else None
+
+    # Free fitted pipeline and GC before reloading cleanly for verification
+    del pipeline, combined, embeddings
+    gc.collect()
+
     # Verify reloaded artifacts strictly against df
     verifier = FeaturePipeline(tfidf_config=tfidf_cfg, field_weights=config.field_weights)
     ok = verifier.load_artifacts(
@@ -170,8 +178,8 @@ def prepare_all_artifacts(
     summary = {
         "records": len(df),
         "dataset_fingerprint": fp,
-        "tfidf_shape": list(combined.shape),
-        "embeddings_shape": list(embeddings.shape) if embeddings is not None else None,
+        "tfidf_shape": tfidf_shape,
+        "embeddings_shape": embeddings_shape,
         "saved_paths": saved,
         "verified": True,
     }

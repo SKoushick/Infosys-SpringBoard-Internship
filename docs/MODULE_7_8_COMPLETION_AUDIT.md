@@ -132,17 +132,17 @@ All verification gates have succeeded across the entire repository:
 ## 6. Completed Features, Incomplete Scope & Reconciliation Audit
 
 ### 6.1 Completed Features & Verified Implementation Files
-- **Core Recommender & Reproducibility:** `src/ted_recommender/{config.py, data.py, features.py, recommender.py, collaborative.py, learning.py}`, `scripts/{prepare_artifacts.py, verify_artifacts.py}` (`44,613`-d TF-IDF, `384`-d MiniLM embeddings, dataset fingerprint `4f3dafa046320710`, hybrid fusion + MMR $\lambda=0.70$, runtime Item-Item/SVD CF with cold-start fallback, 3-stage pedagogical calibrator `<0.35`, `0.35–0.48`, `>=0.48`).
+- **Core Recommender & Reproducibility:** `src/ted_recommender/{config.py, data.py, features.py, recommender.py, collaborative.py, learning.py}`, `scripts/{prepare_artifacts.py, verify_artifacts.py}` (`44,609`-d TF-IDF from reproducible `build_feature_dataframe`, `384`-d MiniLM embeddings, dataset fingerprint `4f3dafa046320710`, hybrid fusion + MMR $\lambda=0.70$, runtime Item-Item/SVD CF with cold-start fallback, 3-stage pedagogical calibrator `<0.35`, `0.35–0.48`, `>=0.48`).
 - **Protected Media & TED Video Playback:** `Module_6_Django_Application/apps/talks/media.py`, `templates/includes/_talk_banner.html`, `#tedPlayerModal` (`base.html`), `#tedDetailPlayerSection` (`talk_detail.html`), and player JS handlers (`static/js/tedmind.js`) — verified untouched (`0` diff lines on `media.py` and `_talk_banner.html`).
 - **8-Screen UI Showcase & Themes:** Home discovery (`Discover. Learn. Grow.`, Continue Watching, Recommended Learning Paths, Topic-Based Discovery), Explore sorting & Topic Filters sidebar, Talk Detail Share + Key Takeaways, Learning Dashboard DB stats + 3-stage legend, Saved Talks `All/To Watch/Watched`, Profile `first_name`/`last_name` + topic settings, and persistent Dark Mode (`[data-theme="dark"]`).
 - **URL Routing Verification:** Verified across `config/urls.py`, `apps/talks/urls.py` (`/`, `/explore/`, `/talks/<id>/`, `/saved/`, `/collections/<id>/`, `/learning/`, `/learning/paths/<id>/`, `/about/`), `apps/recommendations/urls.py` (`/recommendations/`, `/recommendations/results/`, `/recommendations/evaluate/`, `/recommendations/evaluation-dashboard/`), `apps/accounts/urls.py`, and `apps/api/urls.py`.
 
 ### 6.2 Incomplete Features & Known Remaining Defects / Scope Limits
-- **Static Catalog Snapshot (2006–2020):** No automated web scraper synchronizes post-2020 talks.
+- **Static Catalog Snapshot (2006–2017):** No automated web scraper synchronizes post-2017 talks.
 - **Public Dataset Lacks External User IDs:** Offline benchmark evaluation covers content/semantic/hybrid models only; runtime CF relies on in-app `UserInteraction` logs and stays in cold-start mode (`w_cf=0.0`) until interactions accumulate.
 - **Single-Annotator Offline Human Evaluation:** Static 200-record annotations (`human_relevance_annotations.csv`) were scored by one internal evaluator (`expert_evaluator_1`); multi-participant validation depends on live `/recommendations/evaluate/` submissions.
 - **Active Recall Quizzes:** Mentioned as future work only; quiz models/endpoints do not exist.
-- **Production Container Deployment:** `Dockerfile` / `docker-compose.yml` / Postgres fail-loud config exist, but `docker` CLI is unavailable on this Windows host, so container startup and remote cloud hosting remain unexecuted.
+- **Production Container Deployment:** `Dockerfile` (updated Dec 5 for build-time artifact generation/verification, CPU PyTorch, dynamic `$PORT`, and `--workers 1 --threads 4`), `docker-compose.yml`, and Neon PostgreSQL `CONN_HEALTH_CHECKS` are configured, but `docker` CLI is unavailable on this Windows host, so container build/runtime and remote Render hosting remain pending live verification.
 - **No Unresolved Critical Bugs:** Django checks (`0` issues), headless Chrome CDP checks (`0` console errors, `0` JS exceptions across desktop `1440x960` and mobile `390x844`), and all `178` automated tests pass cleanly.
 
 ### 6.3 Screenshot, Documentation & Presentation Consistency

@@ -8,18 +8,17 @@ TEDMind is designed with security as an architectural priority. This document ou
 ## 2. Core Security Controls
 
 ### 2.1 Environment Isolation & Secret Management
-- **`DEBUG=False` in Production:** Debug mode exposes internal stack traces, system paths, and configurations. It must never be enabled in public environments.
+- **`DEBUG=False` by Default:** Debug mode defaults to `False` unless `DJANGO_DEBUG=True` is explicitly set. Production deployments must never enable debug mode.
 - **Environment-based `DJANGO_SECRET_KEY`:** Required when `DEBUG=False`. If absent, application startup terminates immediately.
-- **Restricted `ALLOWED_HOSTS`:** Configurable per environment to prevent HTTP Host Header poisoning attacks.
-- **Credential Protection:** Database credentials, secret keys, and tokens are stored in environment variables (`.env`) excluded from version control via `.gitignore`.
+- **Restricted `ALLOWED_HOSTS`:** Configurable via `DJANGO_ALLOWED_HOSTS` (with optional `RENDER_EXTERNAL_HOSTNAME` auto-appended on Render) to prevent HTTP Host Header poisoning attacks.
+- **Credential Protection:** Database credentials, secret keys, and tokens are stored in environment variables (`.env`, Render Dashboard) excluded from version control via `.gitignore` and excluded from Docker images via `.dockerignore`.
 
 ### 2.2 Transport & Cookie Security
-- **HTTP Strict Transport Security (HSTS):** `SECURE_HSTS_SECONDS = 31536000` (1 year), `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, and `SECURE_HSTS_PRELOAD = True` in production.
-- **SSL Redirection:** `SECURE_SSL_REDIRECT = True` enforces HTTPS for all incoming requests.
+- **HTTP Strict Transport Security (HSTS):** When `DEBUG=False` and `DJANGO_SECURE_SSL_REDIRECT=True` (default), `SECURE_HSTS_SECONDS = 31536000` (1 year), `SECURE_HSTS_INCLUDE_SUBDOMAINS = True`, and `SECURE_HSTS_PRELOAD = True`.
+- **SSL Redirection:** `DJANGO_SECURE_SSL_REDIRECT` defaults to `True` in production (honoring `HTTP_X_FORWARDED_PROTO: https` behind TLS proxies like Render/Nginx) and can be set `False` for plain-HTTP local Docker Compose testing.
 - **Cookie Flags:**
-  - `SESSION_COOKIE_SECURE = True` (HTTPS only in production)
+  - `SESSION_COOKIE_SECURE` / `CSRF_COOKIE_SECURE`: Default `True` when HTTPS redirect is enabled (`DJANGO_SECURE_COOKIES`).
   - `SESSION_COOKIE_HTTPONLY = True` (mitigates client-side XSS cookie extraction)
-  - `CSRF_COOKIE_SECURE = True` (HTTPS only in production)
   - `CSRF_COOKIE_HTTPONLY = False` (allows single-page AJAX components to read CSRF tokens securely from cookies)
 
 ### 2.3 Protection Against Web Vulnerabilities

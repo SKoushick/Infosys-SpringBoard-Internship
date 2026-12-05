@@ -13,6 +13,12 @@ htmlcov/
 Module_6_Django_Application/db.sqlite3
 Module_6_Django_Application/staticfiles/
 Module_6_Django_Application/logs/
+docs/
+# Ignore local generated/cached ML binaries so Docker builds deterministically from source datasets
+*.npy
+Module_3_Feature_Engineering_Vectorization/embeddings/
+Module_3_Feature_Engineering_Vectorization/features/ted_talks_features.csv
+Module_4_Recommendation_Engine/models/*.pkl
 .env
 .vscode/
 .idea/

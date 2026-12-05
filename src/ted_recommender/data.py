@@ -317,7 +317,7 @@ def get_content_for_vectorisation(
     if desc:
         parts.append(desc)
 
-    tags = str(row.get("tags_processed", row.get("tags_text", ""))).strip()
+    tags = tags_to_text(parse_tags(row.get("tags_processed", row.get("tags_text", ""))))
     if tags:
         parts.append(tags)
 
@@ -369,11 +369,37 @@ def build_feature_dataframe(df_source: pd.DataFrame) -> pd.DataFrame:
 
     df["title_processed"] = df["title"].map(clean_text_aggressive)
     df["description_processed"] = df["description"].map(clean_text_aggressive)
-    df["tags_processed"] = df["tags"].map(lambda x: tags_to_text(parse_tags(x)))
+    # Preserve normalized list literal format so parse_tags() cleanly recovers individual tags everywhere
+    df["tags_processed"] = df["tags"].map(lambda x: repr(parse_tags(x)))
     df["transcript_processed"] = df["transcript"].map(clean_text_aggressive)
     df["transcript_clean"] = df["transcript"].map(clean_text_light)
     df["has_transcript"] = df["transcript"].str.strip().str.len() > 20
+    df["uses_fallback"] = ~df["has_transcript"]
+    df["content_text_fallback"] = df.apply(
+        lambda r: " ".join(
+            part
+            for part in (
+                str(r["title_processed"]).strip(),
+                str(r["description_processed"]).strip(),
+                tags_to_text(parse_tags(r["tags_processed"])),
+            )
+            if part
+        ),
+        axis=1,
+    )
     df["combined_text"] = df.apply(lambda r: get_content_for_vectorisation(r, use_fallback=True), axis=1)
+
+    for col in (
+        "title_processed",
+        "description_processed",
+        "tags_processed",
+        "transcript_processed",
+        "combined_text",
+    ):
+        series = df[col].fillna("").astype(str)
+        df[f"{col}_word_count"] = series.str.split().str.len().fillna(0).astype(int)
+        df[f"{col}_char_count"] = series.str.len().astype(int)
+
     return df
 
 

@@ -19,7 +19,7 @@
 The engineering implementation is organized across the official Infosys Springboard modules:
 - **Module 1 (Data Collection):** Comprehensive ingestion, sanitization, and structured serialization of 2,550 TED presentations from the verified catalog.
 - **Module 2 (Data Exploration and Preprocessing):** Exploratory data analysis, acoustic/stage cue noise elimination, missing value imputation without dropping talks, and weighted content soup formulation.
-- **Module 3 (Feature Engineering and Vectorization):** Dual-space representation combining 44,613-dimensional sparse multi-field TF-IDF with 384-dimensional dense Sentence-BERT (`all-MiniLM-L6-v2`) embeddings.
+- **Module 3 (Feature Engineering and Vectorization):** Dual-space representation combining 44,609-dimensional sparse multi-field TF-IDF with 384-dimensional dense Sentence-BERT (`all-MiniLM-L6-v2`) embeddings.
 - **Module 4 (Recommendation Engine & Collaborative Filtering):** Lexical, semantic, collaborative filtering (Item-Item CF & SVD matrix factorization), and tri-signal hybrid recommenders paired with Maximal Marginal Relevance (MMR) diversity optimization ($\lambda=0.70$), explainability rationales, and an intrinsic pedagogical readability/complexity scoring engine.
 - **Module 5 (Evaluation Metrics & Human Evaluation Framework):** Ranking, diversity, novelty, and latency benchmark scorecards evaluated across 100 deterministic queries, paired with a participant-facing 4-metric human evaluation framework (Relevance 0-3, Usefulness 1-5, Novelty 1-5, Willingness to Watch).
 - **Module 6 (Deployment & Web Interface):** Web application architecture, RESTful API layer, modern responsive UI, local development server validation, interactive rating/save controls, and Phase 2 goal-oriented learning path tracking with database-enforced transactional integrity.
@@ -30,9 +30,9 @@ The engineering implementation is organized across the official Infosys Springbo
 
 | Official Module | Official Name | Primary Repository Locations | Verification Evidence | Compliance Status |
 |---|---|---|---|:---:|
-| **Module 1** | **Data Collection** | `Module_1_Data_Collection/`, `data/ted_main.csv`, `data/transcripts.csv` | Ingestion scripts, CSV validation, 2,550 talks parsed with zero missing metadata IDs. | **COMPLIANT** |
+| **Module 1** | **Data Collection** | `Module_1_Data_Collection/Scraped/Data/External/` (`ted_main.csv`, `transcripts.csv`) | Ingestion scripts, CSV validation, 2,550 talks parsed with zero missing metadata IDs. | **COMPLIANT** |
 | **Module 2** | **Data Exploration and Preprocessing** | `Module_2_Data_Exploration_Preprocessing/`, `src/ted_recommender/data.py` | 8 problem-driven EDA visualization plots, acoustic tag stripping, content soup formulation. | **COMPLIANT** |
-| **Module 3** | **Feature Engineering and Vectorization** | `Module_3_Feature_Engineering_Vectorization/`, `src/ted_recommender/features.py` | 44,613-dim TF-IDF matrix (`tfidf_matrix.npz`), 384-dim SBERT embeddings (`embeddings_sbert.npy`). | **COMPLIANT** |
+| **Module 3** | **Feature Engineering and Vectorization** | `Module_3_Feature_Engineering_Vectorization/`, `src/ted_recommender/features.py` | 44,609-dim TF-IDF matrix (`combined_tfidf_matrix.npz`), 384-dim SBERT embeddings (`ted_semantic_embeddings.npy`). | **COMPLIANT** |
 | **Module 4** | **Recommendation Engine & CF** | `Module_4_Recommendation_Engine/`, `src/ted_recommender/recommender.py`, `collaborative.py` | 5 algorithms (`tfidf`, `sbert`, `cf`, `hybrid`, `hybrid+mmr`), sparse interaction matrix, SVD factorization, 47 core tests. | **COMPLIANT** |
 | **Module 5** | **Evaluation & Human Evaluation** | `Module_5_Evaluation_Metrics/`, `src/evaluation/human_evaluation.py` | 100-query benchmark run, 4-metric interactive human evaluation analysis, 35 evaluation tests. | **COMPLIANT** |
 | **Module 6** | **Web Application & UI** | `Module_6_Django_Application/`, `templates/`, `apps/talks/`, `apps/recommendations/` | Dark-navy sidebar UI showcase, Light/Dark themes, protected TED media/player, Evaluation & Learning Dashboards, 96 Django tests. | **COMPLIANT** |
@@ -73,7 +73,7 @@ With thousands of talks available spanning technology, science, humanities, and 
 ```mermaid
 flowchart TD
     subgraph Data Layer
-        A[ted_talks_features.csv<br/>2,550 Talks] --> B[TF-IDF Sparse Matrix<br/>44,613 Features]
+        A[ted_talks_features.csv<br/>2,550 Talks] --> B[TF-IDF Sparse Matrix<br/>44,609 Features]
         A --> C[S-BERT Embeddings<br/>384-dim Dense]
         A --> D[Complexity Estimator<br/>Readability & Lexical]
     end
@@ -116,7 +116,7 @@ sequenceDiagram
 
     Learner->>Web: Request recommendations (seed talk, topic query, or goal)
     Web->>Rec: get_recommendations(seed_id, query, user_preferences, exclude_ids)
-    Rec->>Engine: Compute TF-IDF sparse similarity (44,613-dim)
+    Rec->>Engine: Compute TF-IDF sparse similarity (44,609-dim)
     Rec->>Engine: Compute S-BERT dense similarity (384-dim)
     Rec->>Engine: Blend signals (alpha, beta, tag overlap, speaker affinity)
     Engine->>Engine: Apply negative feedback masks (exclude disliked/seen talks)
@@ -174,11 +174,11 @@ Recommendation quality is maximized by combining lexical accuracy with dense con
 | Property | Lexical Space (TF-IDF) | Semantic Space (Sentence-BERT) |
 |---|---|---|
 | **Underlying Model** | Multi-Field `TfidfVectorizer` | Pretrained `sentence-transformers/all-MiniLM-L6-v2` |
-| **Dimensionality** | 44,613 sparse features | 384 dense continuous dimensions |
+| **Dimensionality** | 44,609 sparse features | 384 dense continuous dimensions |
 | **N-gram Range** | Unigrams and Bigrams $(1, 2)$ | Subword WordPiece tokens (max seq: 256) |
 | **Weighting / Normalization** | Sublinear term frequency (`sublinear_tf=True`), L2 normalized | Mean pooled token representations, L2 normalized |
 | **Strengths** | Exact terminology matching (medical, legal, technical jargon) | Paraphrase detection, thematic synthesis, conceptual affinity |
-| **Storage Artifact** | `data/tfidf_matrix.npz` (SciPy CSR matrix) | `data/sbert_embeddings.npy` (NumPy float32 matrix) |
+| **Storage Artifact** | `Module_3_Feature_Engineering_Vectorization/features/combined_tfidf_matrix.npz` (SciPy CSR) | `Module_3_Feature_Engineering_Vectorization/embeddings/ted_semantic_embeddings.npy` (NumPy float32) |
 
 ### 5.2 Mathematical Formulation of Feature Spaces
 - **TF-IDF Weighting:**
@@ -196,7 +196,7 @@ Recommendation quality is maximized by combining lexical accuracy with dense con
 The platform implements four recommendation modes:
 
 1. **TF-IDF Lexical Recommender (`tfidf`):**
-   Computes sparse dot product across the 44,613-dimensional vocabulary. Excels at identifying talks discussing the exact same technologies, individuals, or specialized keywords.
+   Computes sparse dot product across the 44,609-dimensional vocabulary. Excels at identifying talks discussing the exact same technologies, individuals, or specialized keywords.
 
 2. **Sentence-BERT Semantic Recommender (`sbert`):**
    Computes dense dot product across 384-dimensional embeddings. Excels at conceptual discovery where talks share overarching philosophical themes without sharing keywords.

@@ -8,6 +8,7 @@ Handles:
 - Artifact persistence and verification (row alignment with dataset)
 """
 
+import gc
 import json
 import logging
 from pathlib import Path
@@ -182,7 +183,10 @@ class FeaturePipeline:
         logger.info(f"Loading SentenceTransformer model '{self.embedding_model_name}'...")
         try:
             from sentence_transformers import SentenceTransformer
-            model = SentenceTransformer(self.embedding_model_name)
+            try:
+                model = SentenceTransformer(self.embedding_model_name, local_files_only=True)
+            except Exception:
+                model = SentenceTransformer(self.embedding_model_name)
         except Exception as e:
             logger.error(f"Failed to load SentenceTransformer: {e}")
             raise
@@ -205,12 +209,17 @@ class FeaturePipeline:
             texts_to_embed.append(text)
 
         logger.info(f"Encoding {len(texts_to_embed)} talk documents with batch size {batch_size}...")
-        embeddings = model.encode(
-            texts_to_embed,
-            batch_size=batch_size,
-            show_progress_bar=False,
-            normalize_embeddings=True,  # Unit length for cosine similarity via dot product
-        )
+        try:
+            embeddings = model.encode(
+                texts_to_embed,
+                batch_size=batch_size,
+                show_progress_bar=False,
+                normalize_embeddings=True,  # Unit length for cosine similarity via dot product
+            )
+        finally:
+            # Release transformer weights immediately before downstream artifact steps
+            del model
+            gc.collect()
 
         self.embedding_matrix = np.asarray(embeddings, dtype=np.float32)
         emb_dir.mkdir(parents=True, exist_ok=True)
@@ -276,6 +285,13 @@ class FeaturePipeline:
 
         dataset_fingerprint = compute_dataset_fingerprint(df) if df is not None else None
 
+        def _portable_path(raw_path: str) -> str:
+            p_obj = Path(raw_path).resolve()
+            try:
+                return p_obj.relative_to(PROJECT_ROOT.resolve()).as_posix()
+            except ValueError:
+                return p_obj.as_posix()
+
         manifest = {
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "n_records": int(self.combined_tfidf_matrix.shape[0]) if self.combined_tfidf_matrix is not None else 0,
@@ -285,7 +301,7 @@ class FeaturePipeline:
             "embedding_model_name": self.embedding_model_name,
             "fields": list(self.vectorizers.keys()),
             "dataset_fingerprint": dataset_fingerprint,
-            "saved_paths": saved,
+            "saved_paths": {k: _portable_path(v) for k, v in saved.items()},
         }
         with open(f_dir / "vectorization_manifest.json", "w", encoding="utf-8") as f:
             json.dump(manifest, f, indent=2)

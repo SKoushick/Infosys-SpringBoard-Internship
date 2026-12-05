@@ -1,18 +1,24 @@
 {
+  "generated_at_utc": "2026-12-04T19:14:41.872651+00:00",
   "n_records": 2550,
-  "feature_dim": 44613,
+  "feature_dim": 44609,
+  "embedding_dim": 384,
+  "embedding_records": 2550,
+  "embedding_model_name": "sentence-transformers/all-MiniLM-L6-v2",
   "fields": [
     "title",
     "description",
     "tags",
     "transcript"
   ],
+  "dataset_fingerprint": "4f3dafa046320710",
   "saved_paths": {
-    "title_vectorizer": "C:\\Users\\DELL\\Desktop\\INTERNSHIPS\\Infosys_SpringBoard\\Ted_Talk_Recommendation\\Module_4_Recommendation_Engine\\models\\title_tfidf_vectorizer.joblib",
-    "description_vectorizer": "C:\\Users\\DELL\\Desktop\\INTERNSHIPS\\Infosys_SpringBoard\\Ted_Talk_Recommendation\\Module_4_Recommendation_Engine\\models\\description_tfidf_vectorizer.joblib",
-    "tags_vectorizer": "C:\\Users\\DELL\\Desktop\\INTERNSHIPS\\Infosys_SpringBoard\\Ted_Talk_Recommendation\\Module_4_Recommendation_Engine\\models\\tags_tfidf_vectorizer.joblib",
-    "transcript_vectorizer": "C:\\Users\\DELL\\Desktop\\INTERNSHIPS\\Infosys_SpringBoard\\Ted_Talk_Recommendation\\Module_4_Recommendation_Engine\\models\\transcript_tfidf_vectorizer.joblib",
-    "combined_tfidf_matrix": "C:\\Users\\DELL\\Desktop\\INTERNSHIPS\\Infosys_SpringBoard\\Ted_Talk_Recommendation\\Module_4_Recommendation_Engine\\models\\combined_tfidf_matrix.npz",
-    "talk_ids_manifest": "C:\\Users\\DELL\\Desktop\\INTERNSHIPS\\Infosys_SpringBoard\\Ted_Talk_Recommendation\\Module_4_Recommendation_Engine\\models\\talk_ids_manifest.npy"
+    "title_vectorizer": "Module_4_Recommendation_Engine/models/title_tfidf_vectorizer.joblib",
+    "description_vectorizer": "Module_4_Recommendation_Engine/models/description_tfidf_vectorizer.joblib",
+    "tags_vectorizer": "Module_4_Recommendation_Engine/models/tags_tfidf_vectorizer.joblib",
+    "transcript_vectorizer": "Module_4_Recommendation_Engine/models/transcript_tfidf_vectorizer.joblib",
+    "combined_tfidf_matrix": "Module_4_Recommendation_Engine/models/combined_tfidf_matrix.npz",
+    "talk_ids_manifest": "Module_4_Recommendation_Engine/models/talk_ids_manifest.npy",
+    "semantic_embeddings": "Module_4_Recommendation_Engine/models/ted_semantic_embeddings.npy"
   }
 }

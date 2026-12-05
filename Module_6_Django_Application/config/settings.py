@@ -46,6 +46,9 @@ if not SECRET_KEY:
 # Allowed Hosts
 hosts_env = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
 ALLOWED_HOSTS = [h.strip() for h in hosts_env.split(",") if h.strip()]
+render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if render_host and render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_host)
 
 # Application definition
 INSTALLED_APPS = [
@@ -115,6 +118,7 @@ if database_url:
             raise ImproperlyConfigured(
                 "Invalid PostgreSQL DATABASE_URL configuration: engine or database name missing."
             )
+        parsed_db["CONN_HEALTH_CHECKS"] = True
         DATABASES = {"default": parsed_db}
     else:
         raise ImproperlyConfigured(

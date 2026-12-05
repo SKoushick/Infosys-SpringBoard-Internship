@@ -4,6 +4,16 @@ All notable changes to the TEDMind platform are documented here.
 
 ---
 
+## [2.3.1] - 2026-12-05 — Docker Artifact Generation, Dataset Parity & Documentation Audit
+
+### Fixed & Updated
+- **Build-Time Dataset & ML Artifact Pipeline:** Updated `Dockerfile` and `.dockerignore` so clean Render/Docker builds generate `ted_talks_features.csv` (`2,550 × 60`) and aligned TF-IDF (`2,550 × 44,609`) / Sentence-BERT (`2,550 × 384`) artifacts from `ted_talks_preprocessed.csv` via `scripts/prepare_artifacts.py --force --batch-size 16` and verify them via `scripts/verify_artifacts.py` and `manage.py check_artifacts`.
+- **Render & Neon PostgreSQL Hardening:** Installed CPU-only PyTorch wheels inside `Dockerfile`, bound Gunicorn to `0.0.0.0:${PORT:-8000}` with memory-conscious `--workers 1 --threads 4`, enabled `CONN_HEALTH_CHECKS = True` for PostgreSQL, and added `RENDER_EXTERNAL_HOSTNAME` handling in `settings.py`.
+- **Feature Pipeline Parity (`src/ted_recommender/data.py`, `features.py`):** Preserved list-literal `tags_processed` formatting (`repr(parse_tags(x))`) so `parse_tags()` and search/tag filters operate accurately, restored 60-column `build_feature_dataframe()` schema parity, freed SentenceTransformer weights cleanly after encoding, and wrote portable relative POSIX paths into `vectorization_manifest.json`.
+- **Repository Documentation Overhaul:** Rewrote root [README.md](README.md) and [DEPLOYMENT.md](DEPLOYMENT.md), updated root technical guides (`ARCHITECTURE.md`, `TESTING.md`, `API_DOCUMENTATION.md`, `SECURITY.md`, `Module_5_Evaluation_Metrics/README.md`, `Module_6_Django_Application/README.md`), and created dedicated READMEs for Modules 1–4, `src/`, and `scripts/`.
+
+---
+
 ## [2.3.0] - 2026-12-02 — UI Showcase Integration & Dark/Light Mode
 
 ### Added & Upgraded (Preserving Media & Playback Features)

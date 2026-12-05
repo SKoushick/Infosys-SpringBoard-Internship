@@ -4,47 +4,20 @@
 
 TEDMind is an AI-powered personalized TED Talk discovery and recommendation platform built with Python, Django 5.2, Scikit-Learn, and PyTorch (Sentence-BERT). It processes 2,550 curated TED presentations using a multi-signal architecture combining lexical features (multi-field TF-IDF), dense semantic representations (`sentence-transformers/all-MiniLM-L6-v2`), incremental collaborative filtering (Item-Item cosine + SVD trained on `UserInteraction` logs with cold-start fallback), and Maximal Marginal Relevance (MMR) diversity reranking.
 
-```
-                          ┌────────────────────────┐
-                          │   Client Browser /     │
-                          │   Mobile / REST Client │
-                          └───────────┬────────────┘
-                                      │ HTTP / HTTPS
-                                      ▼
-                          ┌────────────────────────┐
-                          │   Django 5.2 Gateway   │
-                          │   CSRF / Security      │
-                          └─────┬────────────┬─────┘
-                                │            │
-           ┌────────────────────┴───┐    ┌───┴────────────────────┐
-           │ Presentation Layer     │    │ REST API Gateway       │
-           │ (Django Templates,     │    │ (/api/talks, /api/rec) │
-           │  Bootstrap 5, Vanilla) │    └───────────┬────────────┘
-           └────────────┬───────────┘                │
-                        │                            │
-                        ▼                            ▼
-          ┌─────────────────────────────────────────────────────────┐
-          │         RecommenderService Layer (Singleton)            │
-          │   - In-memory talk dictionary lookup (2,550 talks)     │
-          │   - TF-IDF Sparse Matrix (Cosine Similarity)            │
-          │   - SBERT Dense 384-d Matrix (Dot Product)              │
-          │   - Multi-Signal Hybrid Scoring (w_tfidf + w_semantic)  │
-          │   - Maximal Marginal Relevance (MMR Diversity)          │
-          │   - Transparent Evidence-Based Explanations             │
-          └───────────────────────────┬─────────────────────────────┘
-                                      │
-                   ┌──────────────────┴──────────────────┐
-                   ▼                                     ▼
-      ┌─────────────────────────┐           ┌─────────────────────────┐
-      │   Relational Database   │           │ Precomputed ML Assets   │
-      │   (SQLite / PostgreSQL) │           │ (NumPy .npy, Joblib)    │
-      │   - Users & Profiles    │           │ - tfidf_vectorizer.pkl  │
-      │   - SavedTalks          │           │ - combined_tfidf.npz    │
-      │   - Collections & Items │           │ - sbert_embeddings.npy  │
-      │   - ViewingHistory      │           └─────────────────────────┘
-      │   - UserFeedback        │
-      │   - RecommendationEvents│
-      └─────────────────────────┘
+```mermaid
+flowchart TB
+    Browser["Client Browser / REST Client<br/>(Bootstrap 5.3 + Vanilla JS + Inline TED Embed Player)"] -->|HTTP / HTTPS| Gateway["Django 5.2 Gateway<br/>(CSRF, Security Headers, WhiteNoise)"]
+    Gateway --> Views["Web Views<br/>(talks, accounts, recommendations)"]
+    Gateway --> API["REST JSON API<br/>(/api/health/, /api/talks/, /api/recommendations/generate/, /api/learning/*)"]
+
+    Views --> Service["RecommenderService Singleton<br/>(apps/recommendations/services.py)"]
+    API --> Service
+    Views <--> DB[("SQLite / Neon PostgreSQL<br/>Users, SavedTalk, Collections,<br/>UserInteraction, LearningGoal, GoalPath, TalkProgress")]
+    API <--> DB
+
+    Service --> Pipeline["FeaturePipeline + Matrices<br/>(ted_talks_features.csv [2,550x60],<br/>combined_tfidf_matrix.npz [2,550x44,609],<br/>ted_semantic_embeddings.npy [2,550x384])"]
+    Service <--> CF["CollaborativeRecommender<br/>(Item-Item Cosine + TruncatedSVD synced from DB)"]
+    Views --> Media["TED Media Resolver (apps/talks/media.py)<br/>(ted_media_cache.json + TED oEmbed API)"]
 ```
 
 ---
@@ -69,21 +42,21 @@ Where:
 - $\lambda = 0.7$ provides the empirically optimal balance between relevance accuracy and category diversity.
 - Matrix operations remain sparse in memory, avoiding full catalog densification.
 
-### 2.3 Resilient Thread-Safe Singleton
-`RecommenderService.get_instance()` initializes precomputed matrices once per worker process:
-- Unit-normalized SBERT embeddings (2550 x 384 float32) load in under 15ms.
-- Multi-field TF-IDF sparse matrices load in under 20ms.
-- Online query inference completes in **30–80 milliseconds**.
-- Offline Hugging Face mode (`HF_HUB_OFFLINE=1`) prevents network latency stalls.
+### 2.3 Resilient Thread-Safe Singleton & Artifact Verification
+`RecommenderService.get_instance()` initializes precomputed matrices once per worker process and verifies strict 1-to-1 `talk_id` alignment (`talk_ids_manifest.npy` + `dataset_fingerprint` in `vectorization_manifest.json`):
+- **Precomputed Artifacts:** 4 field vectorizers (`{title,description,tags,transcript}_tfidf_vectorizer.joblib`), `combined_tfidf_matrix.npz` (`2,550 × 44,609` float32 CSR), and unit-normalized `ted_semantic_embeddings.npy` (`2,550 × 384` float32).
+- **Dynamic CF Sync:** Loads `Module_4_Recommendation_Engine/models/collaborative_model.pkl` when synchronized with `UserInteraction.objects.count()`, or incrementally refits `CollaborativeRecommender` (`_cf_refresh_lock`) when new interactions arrive.
+- **Offline Transformer Mode:** `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` load `'sentence-transformers/all-MiniLM-L6-v2'` from local cache on unseen text queries.
+- **Process Footprint:** Local Windows process measurements show `653.5 MB` RSS after `RecommenderService._initialize()` and `958.9 MB` RSS once SentenceTransformer loads for unseen text queries.
 
 ---
 
 ## 3. Database & User Persistence Layer
 
-The database schema decouples talks metadata from user-specific state:
-- **`UserProfile`**: Stores bio, onboarding status, and preferred topics array.
-- **`SavedTalk`**: Supports both anonymous guest sessions (`session_key`) and registered accounts (`user`).
-- **`Collection` & `CollectionItem`**: Supports custom user playlists and study paths.
-- **`ViewingHistory`**: Provides audit trails of viewed talks for real-time personalization.
-- **`UserFeedback`**: Captures explicit user signals (`like`, `dislike`, `not_interested`).
-- **`RecommendationEvent`**: Records query latency, method, and recommendation candidate IDs.
+The relational database decouples catalog metadata from user-specific state:
+- **`UserProfile`**: Stores bio, onboarding status, preferred topic tags, and `recommendations_enabled` personalization toggle.
+- **`SavedTalk`**: Supports both anonymous guest sessions (`session_key`) and registered accounts (`user`) with conditional uniqueness constraints.
+- **`Collection` & `CollectionItem`**: Supports custom user playlists and study notes.
+- **`ViewingHistory`, `UserInteraction` & `UserFeedback`**: Records views, bookmarks, likes, dislikes, watched completions, and 1–5 ratings; negative feedback excludes unwanted talks and feeds `CollaborativeRecommender`.
+- **`LearningGoal`, `GoalPath`, `GoalPathItem`, `TalkProgress`, & `TalkProgressHeartbeatEvent`**: Synthesizes 3-stage pedagogical pathways (`foundational < 0.35`, `intermediate 0.35–0.48`, `specialized >= 0.48`), tracks idempotent UUID-deduplicated dwell time heartbeats, and computes adaptive next-talk suggestions.
+- **`HumanEvaluation` & `RecommendationEvent`**: Stores 4-dimension qualitative user ratings and logs query latency/candidate audits.
