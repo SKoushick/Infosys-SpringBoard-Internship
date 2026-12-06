@@ -304,7 +304,7 @@ class CollaborativeRecommender(BaseRecommender):
         self.talk_to_idx: Dict[int, int] = {}
         self.idx_to_user: Dict[int, str] = {}
         self.idx_to_talk: Dict[int, int] = {}
-        self.item_similarity_matrix: Optional[np.ndarray] = None
+        self.item_similarity_matrix: Optional[Union[sparse.csr_matrix, np.ndarray]] = None
         self.svd_model: Optional[TruncatedSVD] = None
         self.item_factors: Optional[np.ndarray] = None
         self.user_factors: Optional[np.ndarray] = None
@@ -345,18 +345,21 @@ class CollaborativeRecommender(BaseRecommender):
 
         if n_users == 0 or n_items == 0 or mat.nnz == 0:
             logger.info("CollaborativeRecommender fit on empty interactions. Recommender in cold-start mode.")
-            self.item_similarity_matrix = np.zeros((n_items, n_items), dtype=np.float32)
+            self.item_similarity_matrix = None
+            self.svd_model = None
+            self.item_factors = None
+            self.user_factors = None
             self.is_fitted = True
             return self
 
-        # 1. Item-Item Cosine Similarity over interaction columns
+        # 1. Item-Item Cosine Similarity over interaction columns (sparse CSR float32)
         # Column i is the interaction vector for item i across all users
-        item_vectors = mat.T.tocsr()
+        item_vectors = mat.T.tocsr().astype(np.float32)
         norm_item_vectors = normalize(item_vectors, norm="l2", axis=1)
-        # item_sim: shape (n_items, n_items)
-        self.item_similarity_matrix = (norm_item_vectors.dot(norm_item_vectors.T)).toarray()
-        # Zero out self-similarity
-        np.fill_diagonal(self.item_similarity_matrix, 0.0)
+        sim_csr = (norm_item_vectors.dot(norm_item_vectors.T)).tocsr()
+        sim_csr.setdiag(0.0)
+        sim_csr.eliminate_zeros()
+        self.item_similarity_matrix = sim_csr
 
         # 2. Matrix Factorization via TruncatedSVD
         effective_k = min(self.n_components, max(1, min(n_users, n_items) - 1))
@@ -420,15 +423,20 @@ class CollaborativeRecommender(BaseRecommender):
         if item_col >= self.item_similarity_matrix.shape[0]:
             return scores
 
-        raw_sim = self.item_similarity_matrix[item_col]
-
-        # Map from talk_to_idx columns to self.id_to_idx positions
-        for t_id, col_idx in self.talk_to_idx.items():
-            if t_id in self.id_to_idx and col_idx < len(raw_sim):
-                catalog_idx = self.id_to_idx[t_id]
-                val = float(raw_sim[col_idx])
+        if sparse.issparse(self.item_similarity_matrix):
+            raw_row = self.item_similarity_matrix.getrow(item_col)
+            for col_idx, val in zip(raw_row.indices, raw_row.data):
                 if val > 0:
-                    scores[catalog_idx] = val
+                    t_id = self.idx_to_talk.get(int(col_idx))
+                    if t_id is not None and t_id in self.id_to_idx:
+                        scores[self.id_to_idx[t_id]] = float(val)
+        else:
+            raw_sim = np.asarray(self.item_similarity_matrix[item_col]).ravel()
+            for t_id, col_idx in self.talk_to_idx.items():
+                if t_id in self.id_to_idx and col_idx < len(raw_sim):
+                    val = float(raw_sim[col_idx])
+                    if val > 0:
+                        scores[self.id_to_idx[t_id]] = val
 
         # Normalize to [0, 1]
         max_val = float(np.max(scores))
@@ -454,11 +462,17 @@ class CollaborativeRecommender(BaseRecommender):
         # 1. Item-Item CF Prediction: r_hat = user_row * Item_Sim / sum(|Item_Sim|)
         if self.item_similarity_matrix is not None:
             # user_row is (1, n_items), item_sim is (n_items, n_items)
-            # dot product gives (1, n_items)
-            cf_scores = user_row.dot(self.item_similarity_matrix).ravel()
-            # Normalize by active item weights sum
-            abs_weights = np.abs(user_row.toarray()).ravel()
-            norm_factor = np.dot(abs_weights, (self.item_similarity_matrix > 0).astype(float))
+            cf_scores = np.asarray(user_row.dot(self.item_similarity_matrix).toarray() if sparse.issparse(self.item_similarity_matrix) else user_row.dot(self.item_similarity_matrix)).ravel()
+            if sparse.issparse(self.item_similarity_matrix):
+                abs_user = user_row.copy()
+                abs_user.data = np.abs(abs_user.data).astype(np.float32, copy=False)
+                pos_sim = self.item_similarity_matrix.copy()
+                pos_sim.data = (pos_sim.data > 0).astype(np.float32)
+                pos_sim.eliminate_zeros()
+                norm_factor = np.asarray(abs_user.dot(pos_sim).toarray()).ravel()
+            else:
+                abs_weights = np.abs(user_row.toarray()).ravel()
+                norm_factor = np.dot(abs_weights, (self.item_similarity_matrix > 0).astype(np.float32))
             norm_factor = np.where(norm_factor > 0, norm_factor, 1.0)
             item_item_preds = cf_scores / norm_factor
         else:
@@ -526,8 +540,7 @@ class CollaborativeRecommender(BaseRecommender):
             if t_id in exclude_ids:
                 continue
             if required_tags:
-                row_tags = set(parse_tags(self.df.iloc[idx].get("tags_processed", self.df.iloc[idx].get("tags", "[]"))))
-                if not required_tags.intersection(row_tags):
+                if not required_tags.intersection(self._tag_sets[idx]):
                     continue
             candidate_indices.append(idx)
             candidate_scores.append(float(scores[idx]))
@@ -596,8 +609,7 @@ class CollaborativeRecommender(BaseRecommender):
             if t_id in exclude_ids:
                 continue
             if required_tags:
-                row_tags = set(parse_tags(self.df.iloc[idx].get("tags_processed", self.df.iloc[idx].get("tags", "[]"))))
-                if not required_tags.intersection(row_tags):
+                if not required_tags.intersection(self._tag_sets[idx]):
                     continue
             candidate_indices.append(idx)
             candidate_scores.append(float(scores[idx]))
@@ -681,7 +693,16 @@ class CollaborativeRecommender(BaseRecommender):
         instance.idx_to_user = payload.get("idx_to_user", {})
         instance.idx_to_talk = payload.get("idx_to_talk", {})
         instance.user_item_matrix = payload.get("user_item_matrix")
-        instance.item_similarity_matrix = payload.get("item_similarity_matrix")
+        loaded_sim = payload.get("item_similarity_matrix")
+        if loaded_sim is not None and not sparse.issparse(loaded_sim):
+            if instance.user_item_matrix is None or instance.user_item_matrix.nnz == 0 or not np.any(loaded_sim):
+                loaded_sim = None
+            else:
+                loaded_sim = sparse.csr_matrix(loaded_sim.astype(np.float32, copy=False))
+                loaded_sim.eliminate_zeros()
+        elif loaded_sim is not None and sparse.issparse(loaded_sim) and loaded_sim.nnz == 0:
+            loaded_sim = None
+        instance.item_similarity_matrix = loaded_sim
         instance.svd_model = payload.get("svd_model")
         instance.item_factors = payload.get("item_factors")
         instance.user_factors = payload.get("user_factors")

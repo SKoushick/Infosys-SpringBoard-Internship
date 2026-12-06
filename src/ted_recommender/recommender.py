@@ -14,7 +14,7 @@ Provides:
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -174,17 +174,41 @@ def maximal_marginal_relevance(
 class BaseRecommender:
     """Base class for all TED Talk recommenders."""
 
-    def __init__(self, df: pd.DataFrame, config: Optional[RecommenderConfig] = None):
-        self.df = df.reset_index(drop=True)
+    def __init__(
+        self,
+        df: pd.DataFrame,
+        config: Optional[RecommenderConfig] = None,
+        id_to_idx: Optional[Dict[int, int]] = None,
+        idx_to_id: Optional[Dict[int, int]] = None,
+        tag_sets: Optional[Tuple[FrozenSet[str], ...]] = None,
+    ):
+        if isinstance(df.index, pd.RangeIndex) and df.index.start == 0 and df.index.step == 1:
+            self.df = df
+        else:
+            self.df = df.reset_index(drop=True)
         self.config = config or RecommenderConfig()
 
-        # Fast lookup indices
-        self.id_to_idx: Dict[int, int] = {
-            int(row["talk_id"]): idx for idx, row in self.df.iterrows()
-        }
-        self.idx_to_id: Dict[int, int] = {
-            idx: int(row["talk_id"]) for idx, row in self.df.iterrows()
-        }
+        # Fast lookup indices (shared across hybrid sub-recommenders when supplied)
+        if id_to_idx is not None and idx_to_id is not None:
+            self.id_to_idx = id_to_idx
+            self.idx_to_id = idx_to_id
+        else:
+            talk_ids = self.df["talk_id"].to_numpy()
+            self.id_to_idx = {int(t_id): idx for idx, t_id in enumerate(talk_ids)}
+            self.idx_to_id = {idx: int(t_id) for idx, t_id in enumerate(talk_ids)}
+
+        if tag_sets is not None:
+            self._tag_sets = tag_sets
+        else:
+            tag_col = (
+                self.df["tags_processed"]
+                if "tags_processed" in self.df.columns
+                else (self.df["tags"] if "tags" in self.df.columns else ["[]"] * len(self.df))
+            )
+            self._tag_sets = tuple(
+                frozenset(parse_tags(raw) if isinstance(raw, str) else (str(t).lower().strip() for t in raw))
+                for raw in tag_col
+            )
 
     def _get_row(self, talk_id: int) -> pd.Series:
         if talk_id not in self.id_to_idx:
@@ -201,8 +225,7 @@ class BaseRecommender:
         for idx in ranked_indices:
             row = self.df.iloc[idx]
             t_id = int(row["talk_id"])
-            raw_tags = row.get("tags_processed", row.get("tags", "[]"))
-            parsed_tag_list = parse_tags(raw_tags) if isinstance(raw_tags, str) else list(raw_tags)
+            parsed_tag_list = sorted(self._tag_sets[idx])
             duration_val = float(row.get("duration_minutes", row.get("duration", 0) / 60))
 
             results.append(
@@ -258,8 +281,17 @@ class ContentBasedRecommender(BaseRecommender):
         df: pd.DataFrame,
         pipeline: FeaturePipeline,
         config: Optional[RecommenderConfig] = None,
+        id_to_idx: Optional[Dict[int, int]] = None,
+        idx_to_id: Optional[Dict[int, int]] = None,
+        tag_sets: Optional[Tuple[FrozenSet[str], ...]] = None,
     ):
-        super().__init__(df, config)
+        super().__init__(
+            df,
+            config,
+            id_to_idx=id_to_idx,
+            idx_to_id=idx_to_id,
+            tag_sets=tag_sets,
+        )
         self.pipeline = pipeline
         if self.pipeline.combined_tfidf_matrix is None:
             raise ValueError("FeaturePipeline must have a fitted combined_tfidf_matrix.")
@@ -296,7 +328,7 @@ class ContentBasedRecommender(BaseRecommender):
 
         candidate_indices = []
         candidate_scores = []
-        seed_tags = set(parse_tags(seed_row.get("tags_processed", seed_row.get("tags", "[]"))))
+        seed_tags = self._tag_sets[seed_idx]
 
         for idx, score in enumerate(sim_scores):
             t_id = self.idx_to_id[idx]
@@ -304,7 +336,7 @@ class ContentBasedRecommender(BaseRecommender):
                 continue
 
             if required_tags:
-                row_tags = set(parse_tags(self.df.iloc[idx].get("tags_processed", self.df.iloc[idx].get("tags", "[]"))))
+                row_tags = self._tag_sets[idx]
                 if not required_tags.intersection(row_tags):
                     continue
 
@@ -337,7 +369,7 @@ class ContentBasedRecommender(BaseRecommender):
         for idx in ranked_indices:
             t_id = self.idx_to_id[idx]
             row = self.df.iloc[idx]
-            target_tags = set(parse_tags(row.get("tags_processed", row.get("tags", "[]"))))
+            target_tags = self._tag_sets[idx]
             shared = sorted(list(seed_tags.intersection(target_tags)))
             spk_match = str(seed_row.get("main_speaker", "")) == str(row.get("main_speaker", ""))
             
@@ -420,8 +452,17 @@ class SemanticRecommender(BaseRecommender):
         df: pd.DataFrame,
         pipeline: FeaturePipeline,
         config: Optional[RecommenderConfig] = None,
+        id_to_idx: Optional[Dict[int, int]] = None,
+        idx_to_id: Optional[Dict[int, int]] = None,
+        tag_sets: Optional[Tuple[FrozenSet[str], ...]] = None,
     ):
-        super().__init__(df, config)
+        super().__init__(
+            df,
+            config,
+            id_to_idx=id_to_idx,
+            idx_to_id=idx_to_id,
+            tag_sets=tag_sets,
+        )
         self.pipeline = pipeline
         if self.pipeline.embedding_matrix is None:
             raise ValueError("FeaturePipeline must have a generated embedding_matrix.")
@@ -453,14 +494,14 @@ class SemanticRecommender(BaseRecommender):
 
         candidate_indices = []
         candidate_scores = []
-        seed_tags = set(parse_tags(seed_row.get("tags_processed", seed_row.get("tags", "[]"))))
+        seed_tags = self._tag_sets[seed_idx]
 
         for idx, score in enumerate(sim_scores):
             t_id = self.idx_to_id[idx]
             if t_id in exclude:
                 continue
             if required_tags:
-                row_tags = set(parse_tags(self.df.iloc[idx].get("tags_processed", self.df.iloc[idx].get("tags", "[]"))))
+                row_tags = self._tag_sets[idx]
                 if not required_tags.intersection(row_tags):
                     continue
             candidate_indices.append(idx)
@@ -491,7 +532,7 @@ class SemanticRecommender(BaseRecommender):
         for idx in ranked_indices:
             t_id = self.idx_to_id[idx]
             row = self.df.iloc[idx]
-            target_tags = set(parse_tags(row.get("tags_processed", row.get("tags", "[]"))))
+            target_tags = self._tag_sets[idx]
             shared = sorted(list(seed_tags.intersection(target_tags)))
             spk_match = str(seed_row.get("main_speaker", "")) == str(row.get("main_speaker", ""))
 
@@ -577,11 +618,25 @@ class HybridRecommender(BaseRecommender):
     ):
         super().__init__(df, config)
         self.pipeline = pipeline
-        self.tfidf_rec = ContentBasedRecommender(df, pipeline, config)
+        self.tfidf_rec = ContentBasedRecommender(
+            self.df,
+            pipeline,
+            config,
+            id_to_idx=self.id_to_idx,
+            idx_to_id=self.idx_to_id,
+            tag_sets=self._tag_sets,
+        )
         self.collaborative_rec = collaborative_rec
         self.has_semantic = pipeline.embedding_matrix is not None
         if self.has_semantic:
-            self.semantic_rec = SemanticRecommender(df, pipeline, config)
+            self.semantic_rec = SemanticRecommender(
+                self.df,
+                pipeline,
+                config,
+                id_to_idx=self.id_to_idx,
+                idx_to_id=self.idx_to_id,
+                tag_sets=self._tag_sets,
+            )
         else:
             self.semantic_rec = None
             logger.warning("Semantic embeddings not available; running in TF-IDF fallback mode.")
@@ -746,8 +801,7 @@ class HybridRecommender(BaseRecommender):
         interest_tags = set(t.lower().strip() for t in (user_interests or []))
         if interest_tags:
             for idx in range(n_items):
-                row_tags = set(parse_tags(self.df.iloc[idx].get("tags_processed", self.df.iloc[idx].get("tags", "[]"))))
-                match_count = len(interest_tags.intersection(row_tags))
+                match_count = len(interest_tags.intersection(self._tag_sets[idx]))
                 if match_count > 0:
                     interest_boost[idx] = min(0.3, match_count * 0.1)
 
@@ -768,10 +822,8 @@ class HybridRecommender(BaseRecommender):
             t_id = self.idx_to_id[idx]
             if t_id in exclude_ids:
                 continue
-            if required_tags:
-                row_tags = set(parse_tags(self.df.iloc[idx].get("tags_processed", self.df.iloc[idx].get("tags", "[]"))))
-                if not required_tags.intersection(row_tags):
-                    continue
+            if required_tags and not required_tags.intersection(self._tag_sets[idx]):
+                continue
             candidate_indices.append(idx)
             candidate_scores.append(float(combined_scores[idx]))
 
@@ -817,14 +869,13 @@ class HybridRecommender(BaseRecommender):
         seed_tags = set()
         for p_id in positive_ids:
             if p_id in self.id_to_idx:
-                r = self.df.iloc[self.id_to_idx[p_id]]
-                seed_tags.update(parse_tags(r.get("tags_processed", r.get("tags", "[]"))))
+                seed_tags.update(self._tag_sets[self.id_to_idx[p_id]])
 
         explanations = {}
         for idx in ranked_indices:
             t_id = self.idx_to_id[idx]
             row = self.df.iloc[idx]
-            target_tags = set(parse_tags(row.get("tags_processed", row.get("tags", "[]"))))
+            target_tags = self._tag_sets[idx]
             shared = sorted(list((seed_tags | interest_tags).intersection(target_tags)))
 
             reasons = []

@@ -9,6 +9,7 @@ from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.contrib import messages
 
+from apps.talks.catalog import get_catalog_service
 from apps.recommendations.services import get_recommender_service
 from apps.talks.media import attach_cached_media, get_cached_talk_media
 from apps.talks.models import (
@@ -45,16 +46,16 @@ CURATED_INTEREST_TAGS = [
 def recommend_form_view(request):
     """
     Page 3: Recommendation Input Interface.
-    Allows user to select a seed talk, choose interests, or enter free-text interest.
+    Uses Layer A CatalogService so loading the form does not trigger eager ML init.
     """
-    service = get_recommender_service()
+    catalog = get_catalog_service()
 
     # Pre-select seed talk if passed in query string (e.g. from talk detail "Recommend Similar")
     preselected_id = request.GET.get("talk_id")
     preselected_talk = None
     if preselected_id:
         try:
-            preselected_talk = service.get_talk_by_id(int(preselected_id))
+            preselected_talk = catalog.get_talk_by_id(int(preselected_id))
         except (ValueError, TypeError):
             pass
 
@@ -68,7 +69,7 @@ def recommend_form_view(request):
         saved_records = []
 
     for item in saved_records:
-        t_data = service.get_talk_by_id(item.talk_id)
+        t_data = catalog.get_talk_by_id(item.talk_id)
         if t_data:
             saved_talks.append(t_data)
 
@@ -296,7 +297,7 @@ def evaluate_recommendation_view(request):
     4. Willingness to Watch (binary)
     5. Qualitative Notes
     """
-    service = get_recommender_service()
+    catalog = get_catalog_service()
 
     if request.method == "POST":
         talk_id_raw = request.POST.get("talk_id")
@@ -331,7 +332,7 @@ def evaluate_recommendation_view(request):
             request.session.create()
         session_key = request.session.session_key or ""
 
-        talk_data = service.get_talk_by_id(talk_id)
+        talk_data = catalog.get_talk_by_id(talk_id)
         talk_title = talk_data["title"] if talk_data else f"Talk #{talk_id}"
 
         # Prevent duplicate submissions by the same evaluator for the same item/query/method
@@ -387,7 +388,7 @@ def evaluate_recommendation_view(request):
     except (ValueError, TypeError):
         return redirect("recommendations:form")
 
-    talk = service.get_talk_by_id(talk_id)
+    talk = catalog.get_talk_by_id(talk_id)
     if not talk:
         messages.error(request, "Talk not found.")
         return redirect("recommendations:form")
@@ -396,7 +397,7 @@ def evaluate_recommendation_view(request):
     query_talk = None
     if query_talk_id_raw:
         try:
-            query_talk = service.get_talk_by_id(int(query_talk_id_raw))
+            query_talk = catalog.get_talk_by_id(int(query_talk_id_raw))
         except (ValueError, TypeError):
             pass
 
@@ -490,9 +491,9 @@ def api_search_titles_view(request):
     if not query:
         return JsonResponse({"results": []})
 
-    service = get_recommender_service()
+    catalog = get_catalog_service()
     matches = []
-    for tid, t in service.id_to_talk.items():
+    for tid, t in catalog.id_to_talk.items():
         if query in t["title"].lower() or query in t["main_speaker"].lower():
             matches.append({
                 "id": tid,

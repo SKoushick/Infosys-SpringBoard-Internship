@@ -37,6 +37,12 @@ from .data import (
     verify_row_alignment,
     verify_talk_id_alignment,
 )
+from ._minilm_numpy import (
+    QUERY_ENCODER_TOKENIZER_FILENAME,
+    QUERY_ENCODER_WEIGHTS_FILENAME,
+    export_minilm_numpy_artifacts,
+    try_load_numpy_query_encoder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +68,9 @@ class FeaturePipeline:
         self.combined_tfidf_matrix: Optional[sparse.csr_matrix] = None
         self.embedding_matrix: Optional[np.ndarray] = None
         self.talk_ids: Optional[np.ndarray] = None
+        self._embeddings_dir: Optional[Path] = None
+        self._numpy_encoder = None
+        self._sbert_model = None
 
     def fit_transform_tfidf(
         self, df: pd.DataFrame
@@ -171,12 +180,29 @@ class FeaturePipeline:
         Uses fallback strategy for talks without transcripts (title + description + tags).
         """
         emb_dir = embeddings_dir or EMBEDDING_CACHE_DIR
+        self._embeddings_dir = emb_dir
         cache_file = emb_dir / "ted_semantic_embeddings.npy"
         if cache_file.exists() and not force_regenerate:
             logger.info(f"Loading cached embeddings from {cache_file}...")
             embeddings = np.load(cache_file)
             if embeddings.shape[0] == len(df):
                 self.embedding_matrix = embeddings
+                weights_missing = not (emb_dir / QUERY_ENCODER_WEIGHTS_FILENAME).exists()
+                tok_missing = not (emb_dir / QUERY_ENCODER_TOKENIZER_FILENAME).exists()
+                if weights_missing or tok_missing:
+                    try:
+                        from sentence_transformers import SentenceTransformer
+                        try:
+                            model = SentenceTransformer(self.embedding_model_name, local_files_only=True)
+                        except Exception:
+                            model = SentenceTransformer(self.embedding_model_name)
+                        try:
+                            export_minilm_numpy_artifacts(model, emb_dir)
+                        finally:
+                            del model
+                            gc.collect()
+                    except Exception as exp_exc:
+                        logger.warning("Could not export NumPy MiniLM query artifacts: %s", exp_exc)
                 return self.embedding_matrix
             logger.warning(f"Cached embedding row count ({embeddings.shape[0]}) does not match dataset ({len(df)}). Regenerating...")
 
@@ -216,6 +242,10 @@ class FeaturePipeline:
                 show_progress_bar=False,
                 normalize_embeddings=True,  # Unit length for cosine similarity via dot product
             )
+            try:
+                export_minilm_numpy_artifacts(model, emb_dir)
+            except Exception as exp_exc:
+                logger.warning("Could not export NumPy MiniLM query artifacts: %s", exp_exc)
         finally:
             # Release transformer weights immediately before downstream artifact steps
             del model
@@ -228,8 +258,18 @@ class FeaturePipeline:
         return self.embedding_matrix
 
     def transform_query_embedding(self, query_text: str) -> np.ndarray:
-        """Embed an unseen text query using the pretrained embedding model."""
-        if not hasattr(self, "_sbert_model") or self._sbert_model is None:
+        """
+        Embed an unseen text query using the lightweight NumPy + tokenizers
+        MiniLM encoder when exported artifacts exist, falling back to SentenceTransformer.
+        """
+        if self._numpy_encoder is None:
+            e_dir = self._embeddings_dir or EMBEDDING_CACHE_DIR
+            self._numpy_encoder = try_load_numpy_query_encoder(e_dir)
+
+        if self._numpy_encoder is not None:
+            return self._numpy_encoder.encode_single(query_text)
+
+        if self._sbert_model is None:
             import os
             os.environ["HF_HUB_OFFLINE"] = "1"
             os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -316,6 +356,7 @@ class FeaturePipeline:
         embeddings_dir: Optional[Path] = None,
         require_embeddings: bool = False,
         require_manifest: bool = False,
+        use_mmap: bool = True,
     ) -> bool:
         """
         Load saved vectorizers, combined matrix, and embedding matrix from disk.
@@ -324,6 +365,8 @@ class FeaturePipeline:
         m_dir = models_dir or TFIDF_MODELS_DIR
         f_dir = features_dir or TFIDF_FEATURES_DIR
         e_dir = embeddings_dir or EMBEDDING_CACHE_DIR
+        self._embeddings_dir = e_dir
+        self._numpy_encoder = None
 
         fields = ["title", "description", "tags", "transcript"]
         for f in fields:
@@ -373,7 +416,7 @@ class FeaturePipeline:
 
         emb_p = e_dir / "ted_semantic_embeddings.npy"
         if emb_p.exists():
-            self.embedding_matrix = np.load(emb_p)
+            self.embedding_matrix = np.load(emb_p, mmap_mode="r" if use_mmap else None)
             if df is not None:
                 verify_row_alignment(df, self.embedding_matrix.shape[0], "ted_semantic_embeddings")
         elif require_embeddings:
@@ -381,4 +424,16 @@ class FeaturePipeline:
             return False
 
         return True
+
+    def close(self) -> None:
+        """Release any memory-mapped arrays or cached query encoders."""
+        mmap_obj = getattr(self.embedding_matrix, "_mmap", None)
+        if mmap_obj is not None:
+            try:
+                mmap_obj.close()
+            except Exception:
+                pass
+        self.embedding_matrix = None
+        self._numpy_encoder = None
+        self._sbert_model = None
 

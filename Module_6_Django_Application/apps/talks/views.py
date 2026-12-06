@@ -31,7 +31,8 @@ from apps.talks.services import (
     InvalidFeedbackError,
     LearningServiceError,
 )
-from apps.recommendations.services import get_recommender_service
+from apps.talks.catalog import get_catalog_service
+from apps.recommendations.services import RecommenderService, get_recommender_service
 from apps.talks.media import (
     attach_cached_media,
     get_cached_talk_media,
@@ -43,24 +44,33 @@ def home_view(request):
     """
     Page 1: Personalized Home Dashboard.
     Displays hero section, search entry, trending topics, and featured talks.
+    Uses Layer A CatalogService so home navigation never eagerly loads heavy ML.
     """
-    service = get_recommender_service()
-    featured_talks = service.get_featured_talks(limit=6)
-    popular_talks = service.get_popular_talks(limit=6)
+    catalog = get_catalog_service()
+    featured_talks = catalog.get_featured_talks(limit=6)
+    popular_talks = catalog.get_popular_talks(limit=6)
 
-    # If user is authenticated, opted in to personalization, and has preferred topics, provide personalized teaser
+    # If user is authenticated, opted in, and has preferred topics, surface topic picks
     personalized_talks = []
     user_topics = []
     if request.user.is_authenticated and hasattr(request.user, "profile"):
         if getattr(request.user.profile, "recommendations_enabled", True):
             user_topics = request.user.profile.get_preferred_topics_list()
-            if user_topics and service.is_initialized:
-                personalized_talks = service.recommend_by_interests(
-                    user_interests=user_topics,
-                    method="hybrid",
-                    top_k=6,
-                    apply_mmr=True,
-                )
+            if user_topics:
+                if RecommenderService.is_ml_loaded():
+                    ml_service = get_recommender_service(initialize_ml=False)
+                    personalized_talks = ml_service.recommend_by_interests(
+                        user_interests=user_topics,
+                        method="hybrid",
+                        top_k=6,
+                        apply_mmr=True,
+                    )
+                elif catalog.is_ready:
+                    personalized_talks, _ = catalog.search_talks(
+                        query=" ".join(user_topics),
+                        page=1,
+                        per_page=6,
+                    )
 
     # Recently viewed talks
     recent_viewed = []
@@ -74,18 +84,18 @@ def home_view(request):
     for item in history_qs.order_by("-viewed_at")[:10]:
         if item.talk_id not in seen_ids:
             seen_ids.add(item.talk_id)
-            t_obj = service.get_talk_by_id(item.talk_id)
+            t_obj = catalog.get_talk_by_id(item.talk_id)
             if t_obj:
                 recent_viewed.append(t_obj)
             if len(recent_viewed) >= 4:
                 break
 
-    hero_talk = service.get_talk_by_id(1)
+    hero_talk = catalog.get_talk_by_id(1)
     hero_talk_media = get_cached_talk_media(1, hero_talk.get("url", "")) if hero_talk else {"thumbnail_url": "", "embed_url": ""}
 
     # Continue Watching (genuine in-progress TalkProgress records for signed-in users)
     continue_watching = []
-    if request.user.is_authenticated and service.is_initialized:
+    if request.user.is_authenticated and catalog.is_ready:
         in_prog_qs = (
             TalkProgress.objects.filter(user=request.user, status="in_progress")
             .order_by("-last_engaged_at")[:6]
@@ -95,7 +105,7 @@ def home_view(request):
             if prog.talk_id in seen_cw:
                 continue
             seen_cw.add(prog.talk_id)
-            t_obj = service.get_talk_by_id(prog.talk_id)
+            t_obj = catalog.get_talk_by_id(prog.talk_id)
             if t_obj:
                 entry = dict(t_obj)
                 entry["dwell_time_seconds"] = prog.dwell_time_seconds
@@ -129,8 +139,8 @@ def home_view(request):
             })
 
     discover_topics = (
-        [{"name": tag, "count": cnt} for tag, cnt in service.top_tags[:8]]
-        if service.is_initialized
+        [{"name": tag, "count": cnt} for tag, cnt in catalog.top_tags[:8]]
+        if catalog.is_ready
         else []
     )
 
@@ -145,7 +155,7 @@ def home_view(request):
         "hero_talk": hero_talk,
         "hero_talk_media": hero_talk_media,
         "user_topics": user_topics,
-        "total_talks_count": len(service.id_to_talk),
+        "total_talks_count": len(catalog.id_to_talk),
     }
     return render(request, "talks/home.html", context)
 
@@ -153,9 +163,15 @@ def home_view(request):
 def explore_view(request):
     """
     Page 2: Explore TED Talks Catalog.
-    Provides multi-parameter search, topic filtering, speaker search, sorting, and pagination.
+    Uses Layer A CatalogService for zero-ML search/filtering, and augments with
+    Layer B ML similarity only if the ML engine is already initialized.
     """
-    service = get_recommender_service()
+    catalog = get_catalog_service()
+    search_backend = (
+        get_recommender_service(initialize_ml=False)
+        if RecommenderService.is_ml_loaded()
+        else catalog
+    )
 
     query = request.GET.get("q", "").strip()
     tag = request.GET.get("tag", "").strip()
@@ -172,7 +188,7 @@ def explore_view(request):
         page = 1
 
     per_page = 12
-    talks_page, total_count = service.search_talks(
+    talks_page, total_count = search_backend.search_talks(
         query=query,
         tag=tag,
         speaker=speaker,
@@ -185,7 +201,7 @@ def explore_view(request):
     if page > total_pages and total_pages > 0:
         page = total_pages
         # Re-fetch page if clamped
-        talks_page, _ = service.search_talks(
+        talks_page, _ = search_backend.search_talks(
             query=query,
             tag=tag,
             speaker=speaker,
@@ -207,7 +223,7 @@ def explore_view(request):
         "selected_tag": tag,
         "selected_speaker": speaker,
         "selected_sort": sort_by,
-        "top_tags": service.top_tags if hasattr(service, "top_tags") else [],
+        "top_tags": catalog.top_tags if hasattr(catalog, "top_tags") else [],
     }
     return render(request, "talks/explore.html", context)
 
@@ -215,10 +231,11 @@ def explore_view(request):
 def talk_detail_view(request, talk_id: int):
     """
     Page 5: Talk Details.
-    Displays rich talk metadata, external link to TED, and 3 companion recommendations.
+    Uses Layer A CatalogService for metadata + byte-offset transcript + fast
+    companion suggestions, reserving heavy ML only if already loaded.
     """
-    service = get_recommender_service()
-    talk = service.get_talk_by_id(talk_id)
+    catalog = get_catalog_service()
+    talk = catalog.get_talk_by_id(talk_id)
 
     if not talk:
         messages.error(request, f"TED Talk with ID #{talk_id} was not found.")
@@ -232,13 +249,16 @@ def talk_detail_view(request, talk_id: int):
     except Exception:
         pass
 
-    # Instant companion recommendations
-    similar_talks = service.recommend_for_talk(
-        seed_talk_id=talk_id,
-        method="hybrid",
-        top_k=3,
-        apply_mmr=True,
-    )
+    # Companion recommendations: use ML hybrid if already loaded, else fast Layer A lookup
+    if RecommenderService.is_ml_loaded():
+        similar_talks = get_recommender_service(initialize_ml=False).recommend_for_talk(
+            seed_talk_id=talk_id,
+            method="hybrid",
+            top_k=3,
+            apply_mmr=True,
+        )
+    else:
+        similar_talks = catalog.get_companion_talks(talk_id=talk_id, top_k=3)
 
     # Check if currently saved
     is_saved = False
@@ -254,8 +274,8 @@ def talk_detail_view(request, talk_id: int):
     if request.user.is_authenticated:
         user_collections = Collection.objects.filter(user=request.user)
 
-    # Transcript & cached media
-    transcript = service.get_talk_transcript(talk_id)
+    # Lazy byte-offset transcript & cached media
+    transcript = catalog.get_talk_transcript(talk_id)
     talk_media = get_cached_talk_media(talk_id, talk.get("url", ""))
 
     # Extract concise key takeaways directly from the presentation description
@@ -288,8 +308,8 @@ def toggle_save_talk_view(request, talk_id: int):
         request.session.create()
     session_key = request.session.session_key
 
-    service = get_recommender_service()
-    talk = service.get_talk_by_id(talk_id)
+    catalog = get_catalog_service()
+    talk = catalog.get_talk_by_id(talk_id)
 
     if not talk:
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
@@ -368,7 +388,7 @@ def toggle_save_talk_view(request, talk_id: int):
 
 def saved_talks_view(request):
     """View saved talks with watched/to-watch filtering and personalized recommendations."""
-    service = get_recommender_service()
+    catalog = get_catalog_service()
     saved_filter = request.GET.get("filter", "all").strip().lower()
     if saved_filter not in ("all", "watched", "to_watch"):
         saved_filter = "all"
@@ -392,7 +412,7 @@ def saved_talks_view(request):
 
     all_saved = []
     for item in saved_records:
-        t_data = service.get_talk_by_id(item.talk_id)
+        t_data = catalog.get_talk_by_id(item.talk_id)
         if t_data:
             entry = dict(t_data)
             entry["is_watched"] = t_data["talk_id"] in watched_ids
@@ -453,11 +473,11 @@ def create_collection_view(request):
 def collection_detail_view(request, collection_id: int):
     """View a single collection with its saved talk items."""
     collection = get_object_or_404(Collection, id=collection_id, user=request.user)
-    service = get_recommender_service()
+    catalog = get_catalog_service()
 
     items_data = []
     for item in collection.items.all():
-        t_data = service.get_talk_by_id(item.talk_id)
+        t_data = catalog.get_talk_by_id(item.talk_id)
         if t_data:
             enriched = attach_cached_media([t_data])[0]
             items_data.append({"item": item, "talk": enriched})
@@ -487,8 +507,8 @@ def add_to_collection_ajax(request):
     except (ValueError, TypeError):
         return JsonResponse({"error": "collection_id and talk_id must be positive integers"}, status=400)
 
-    service = get_recommender_service()
-    if service.is_initialized and not service.get_talk_by_id(talk_id):
+    catalog = get_catalog_service()
+    if catalog.is_ready and not catalog.get_talk_by_id(talk_id):
         return JsonResponse({"error": "Talk not found in catalog"}, status=404)
 
     collection = get_object_or_404(Collection, id=collection_id, user=request.user)
@@ -562,8 +582,8 @@ def record_interaction_ajax(request):
     except (ValueError, TypeError):
         return JsonResponse({"status": "error", "message": "Invalid talk_id"}, status=400)
 
-    service = get_recommender_service()
-    if service.is_initialized and not service.get_talk_by_id(talk_id):
+    catalog = get_catalog_service()
+    if catalog.is_ready and not catalog.get_talk_by_id(talk_id):
         return JsonResponse({"status": "error", "message": "Talk not found in catalog"}, status=404)
 
     valid_types = {"like", "dislike", "save", "watched", "rate", "feedback"}
@@ -623,7 +643,7 @@ def record_interaction_ajax(request):
 
     # Sync with SavedTalk if save
     if interaction_type == "save":
-        talk = service.get_talk_by_id(talk_id)
+        talk = catalog.get_talk_by_id(talk_id)
         if talk:
             SavedTalk.objects.get_or_create(
                 user=user,
@@ -638,7 +658,8 @@ def record_interaction_ajax(request):
             )
 
     try:
-        service.maybe_refresh_collaborative()
+        if RecommenderService.is_ml_loaded():
+            get_recommender_service(initialize_ml=False).maybe_refresh_collaborative()
     except Exception:
         pass
 
@@ -702,7 +723,7 @@ def learning_dashboard_view(request):
             except Exception as e:
                 messages.error(request, f"Error creating learning path: {e}")
 
-    service = get_recommender_service()
+    catalog = get_catalog_service()
     goals = LearningGoal.objects.for_user(request.user).prefetch_related("paths__items")
     goal_summaries = []
     for g in goals:
@@ -714,7 +735,7 @@ def learning_dashboard_view(request):
             path_items = list(p.items.all())
             est_minutes = 0.0
             for it in path_items:
-                t_meta = service.get_talk_by_id(it.talk_id) if service.is_initialized else None
+                t_meta = catalog.get_talk_by_id(it.talk_id) if catalog.is_ready else None
                 if t_meta:
                     est_minutes += float(t_meta.get("duration_minutes") or 0.0)
             goal_summaries.append({
@@ -748,7 +769,7 @@ def learning_dashboard_view(request):
         if h.talk_id in seen_recent:
             continue
         seen_recent.add(h.talk_id)
-        t_obj = service.get_talk_by_id(h.talk_id) if service.is_initialized else None
+        t_obj = catalog.get_talk_by_id(h.talk_id) if catalog.is_ready else None
         if t_obj:
             recent_activity.append({
                 "talk_id": h.talk_id,
@@ -785,7 +806,6 @@ def path_detail_view(request, path_id: int):
     """
     from .services import get_adaptive_path_progress
     from .models import GoalPath
-    from apps.recommendations.services import get_recommender_service
 
     try:
         path = GoalPath.objects.select_related("goal").get(id=path_id)
@@ -803,11 +823,11 @@ def path_detail_view(request, path_id: int):
         messages.error(request, f"Error loading progress: {e}")
         progress_data = None
 
-    rec_service = get_recommender_service()
+    catalog = get_catalog_service()
     items = list(path.items.all().order_by("sequence_order"))
     items_enriched = []
     for item in items:
-        talk_meta = rec_service.get_talk_by_id(item.talk_id) or {}
+        talk_meta = catalog.get_talk_by_id(item.talk_id) or {}
         if talk_meta:
             talk_meta = attach_cached_media([talk_meta])[0]
         p_item_prog = next(
@@ -868,7 +888,7 @@ def talk_media_api_view(request):
     Lazy/batch JSON endpoint returning TED thumbnail_url and canonical embed_url
     for requested talk IDs (e.g. ?ids=1,2,3 or ?talk_id=1).
     """
-    service = get_recommender_service()
+    catalog = get_catalog_service()
     raw_ids = request.GET.get("ids") or request.GET.get("talk_id") or ""
     talk_ids = []
     for part in str(raw_ids).split(","):
@@ -879,11 +899,11 @@ def talk_media_api_view(request):
             tid = int(part)
         except ValueError:
             continue
-        if tid in service.id_to_talk and tid not in talk_ids:
+        if tid in catalog.id_to_talk and tid not in talk_ids:
             talk_ids.append(tid)
         if len(talk_ids) >= 24:
             break
 
-    talks = [service.id_to_talk[tid] for tid in talk_ids]
+    talks = [catalog.id_to_talk[tid] for tid in talk_ids]
     media_map = resolve_talks_media_batch(talks, allow_network=True, max_workers=8)
     return JsonResponse({"media": {str(k): v for k, v in media_map.items()}})

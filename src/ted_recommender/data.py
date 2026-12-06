@@ -10,8 +10,10 @@ Handles:
 """
 
 import ast
-import re
+import csv
 import logging
+import re
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -41,10 +43,41 @@ FEATURE_REQUIRED_COLUMNS = [
     "combined_text", "has_transcript",
 ]
 
+RUNTIME_FEATURE_COLUMNS = (
+    "talk_id",
+    "title",
+    "main_speaker",
+    "speaker_occupation",
+    "description",
+    "tags",
+    "tags_processed",
+    "url",
+    "views",
+    "duration",
+    "duration_minutes",
+    "published_year",
+    "event",
+    "has_transcript",
+)
+
+RUNTIME_REQUIRED_COLUMNS = (
+    "talk_id",
+    "title",
+    "main_speaker",
+    "description",
+    "tags",
+    "tags_processed",
+    "url",
+    "views",
+    "duration",
+    "has_transcript",
+)
+
 
 def load_dataset(
     path: Optional[Path] = None,
     stage: str = "features",
+    runtime_lightweight: bool = False,
 ) -> pd.DataFrame:
     """
     Load a TED Talks dataset at the specified processing stage.
@@ -52,6 +85,8 @@ def load_dataset(
     Args:
         path: Explicit path to a CSV file. If None, uses default for stage.
         stage: One of 'raw', 'clean', 'preprocessed', 'features'.
+        runtime_lightweight: When True for stage='features', read only the
+            compact runtime metadata columns (~5 MB instead of ~200 MB).
 
     Returns:
         DataFrame with loaded data.
@@ -76,6 +111,52 @@ def load_dataset(
             f"Dataset not found at {path}. "
             f"Run the appropriate module notebook to generate it."
         )
+
+    if stage == "features" and runtime_lightweight:
+        try:
+            csv.field_size_limit(min(sys.maxsize, 10_000_000))
+        except (OverflowError, ValueError):
+            csv.field_size_limit(1_048_576)
+
+        with open(path, "r", encoding="utf-8-sig", errors="replace", newline="") as f:
+            reader = csv.reader(f)
+            header_cols = next(reader, [])
+            missing_cols = [c for c in RUNTIME_REQUIRED_COLUMNS if c not in header_cols]
+            if missing_cols:
+                raise ValueError(
+                    f"Dataset at {path} is missing required columns: {missing_cols}"
+                )
+
+            usecols = [c for c in header_cols if c in RUNTIME_FEATURE_COLUMNS]
+            col_indices = [header_cols.index(c) for c in usecols]
+            col_buffers: Dict[str, List] = {c: [] for c in usecols}
+
+            for row in reader:
+                if not row:
+                    continue
+                row_len = len(row)
+                for col_name, idx in zip(usecols, col_indices):
+                    col_buffers[col_name].append(row[idx] if idx < row_len else "")
+
+        df = pd.DataFrame(col_buffers)
+        for int_col in ("talk_id", "views", "duration", "published_year"):
+            if int_col in df.columns:
+                df[int_col] = pd.to_numeric(df[int_col], errors="coerce").fillna(0).astype("int64")
+        if "duration_minutes" in df.columns:
+            df["duration_minutes"] = pd.to_numeric(df["duration_minutes"], errors="coerce").fillna(0.0).astype("float64")
+        if "has_transcript" in df.columns:
+            df["has_transcript"] = (
+                df["has_transcript"]
+                .astype(str)
+                .str.strip()
+                .str.lower()
+                .isin(("true", "1", "yes"))
+            )
+
+        logger.info(
+            f"Loaded {len(df)} lightweight records ({len(df.columns)} cols) from {path.name}"
+        )
+        return df
 
     df = pd.read_csv(path, low_memory=False)
     logger.info(f"Loaded {len(df)} records from {path.name}")

@@ -12,7 +12,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.contrib.auth.decorators import login_required
 
-from apps.recommendations.services import get_recommender_service
+from apps.talks.catalog import get_catalog_service
+from apps.recommendations.services import RecommenderService, get_recommender_service
 from apps.talks.models import (
     SavedTalk,
     RecommendationEvent,
@@ -55,21 +56,38 @@ def _parse_positive_int(value, field_name: str):
 def api_health_check(request):
     """
     GET /api/health/
-    System observability and health check endpoint.
+    Lightweight observability and health check endpoint (never forces ML init).
     """
-    service = get_recommender_service()
-    data = {
-        "status": "healthy" if service.is_initialized else "degraded",
-        "service": "TEDMind Recommender Engine",
-        "catalog_size": len(service.id_to_talk),
-        "models_loaded": {
+    catalog = get_catalog_service()
+    artifacts = catalog.check_ml_artifacts_ready()
+    ml_loaded = RecommenderService.is_ml_loaded()
+
+    if ml_loaded:
+        service = get_recommender_service(initialize_ml=False)
+        models_loaded = {
             "tfidf_recommender": service.tfidf_rec is not None,
             "semantic_recommender": service.semantic_rec is not None,
             "hybrid_recommender": service.hybrid_rec is not None,
-        },
+        }
+        is_healthy = bool(service.is_initialized)
+    else:
+        models_loaded = {
+            "tfidf_recommender": False,
+            "semantic_recommender": False,
+            "hybrid_recommender": False,
+        }
+        is_healthy = bool(catalog.is_ready and artifacts["ready"])
+
+    data = {
+        "status": "healthy" if is_healthy else "degraded",
+        "service": "TEDMind Recommender Engine",
+        "catalog_size": len(catalog.id_to_talk),
+        "artifacts_ready": artifacts["ready"],
+        "ml_initialized": ml_loaded,
+        "models_loaded": models_loaded,
         "timestamp": time.time(),
     }
-    status_code = 200 if service.is_initialized else 503
+    status_code = 200 if is_healthy else 503
     return JsonResponse(data, status=status_code)
 
 
@@ -78,8 +96,13 @@ def api_talks_list(request):
     """
     GET /api/talks/
     Query parameters: q (search term), tag, speaker, page (default 1), per_page (default 12, max 50).
+    Uses Layer A CatalogService unless ML engine is already initialized.
     """
-    service = get_recommender_service()
+    search_backend = (
+        get_recommender_service(initialize_ml=False)
+        if RecommenderService.is_ml_loaded()
+        else get_catalog_service()
+    )
     query = request.GET.get("q", "").strip()
     tag = request.GET.get("tag", "").strip()
     speaker = request.GET.get("speaker", "").strip()
@@ -102,7 +125,7 @@ def api_talks_list(request):
         except (ValueError, TypeError):
             return JsonResponse({"error": "per_page must be an integer between 1 and 50"}, status=400)
 
-    talks, total = service.search_talks(
+    talks, total = search_backend.search_talks(
         query=query,
         tag=tag,
         speaker=speaker,
@@ -127,8 +150,8 @@ def api_talk_detail(request, talk_id: int):
     GET /api/talks/<talk_id>/
     Returns rich metadata for a single TED talk.
     """
-    service = get_recommender_service()
-    talk = service.get_talk_by_id(talk_id)
+    catalog = get_catalog_service()
+    talk = catalog.get_talk_by_id(talk_id)
     if not talk:
         return JsonResponse({"error": f"Talk #{talk_id} not found"}, status=404)
     return JsonResponse(talk)
@@ -301,10 +324,10 @@ def api_user_saved(request, talk_id: int = None):
 
     if request.method == "GET":
         qs = SavedTalk.objects.filter(user=user) if user else SavedTalk.objects.filter(session_key=s_key)
-        service = get_recommender_service()
+        catalog = get_catalog_service()
         items = []
         for b in qs:
-            t = service.get_talk_by_id(b.talk_id)
+            t = catalog.get_talk_by_id(b.talk_id)
             if t:
                 items.append(t)
         return JsonResponse({"count": len(items), "saved_talks": items})
@@ -324,8 +347,8 @@ def api_user_saved(request, talk_id: int = None):
         except (ValueError, TypeError):
             return JsonResponse({"error": "talk_id must be a positive integer"}, status=400)
 
-        service = get_recommender_service()
-        talk = service.get_talk_by_id(tid_int)
+        catalog = get_catalog_service()
+        talk = catalog.get_talk_by_id(tid_int)
         if not talk:
             return JsonResponse({"error": "Talk not found in catalog"}, status=404)
 

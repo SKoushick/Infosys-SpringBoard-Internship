@@ -1,12 +1,13 @@
 """
 Context processor providing global TEDMind metadata across all templates.
 """
+from apps.talks.catalog import get_catalog_service
 from apps.talks.models import SavedTalk
-from apps.recommendations.services import get_recommender_service
+from apps.recommendations.services import RecommenderService, get_recommender_service
 
 
 def tedmind_global_context(request):
-    """Adds saved talks count and top categories to all templates."""
+    """Adds saved talks count and top categories to all templates without eager ML load."""
     saved_count = 0
     saved_talk_ids = set()
 
@@ -20,22 +21,35 @@ def tedmind_global_context(request):
         saved_count = saved_qs.count()
         saved_talk_ids = set(saved_qs.values_list("talk_id", flat=True))
 
-    service = get_recommender_service()
-    is_initialized = bool(service and service.is_initialized)
-    popular_tags = [t[0] for t in service.top_tags[:12]] if is_initialized else []
-    catalog_count = len(service.df) if (is_initialized and service.df is not None) else 0
-    cf_status = (
-        service.get_collaborative_status()
-        if is_initialized and hasattr(service, "get_collaborative_status")
-        else {"available": False, "cold_start": True}
-    )
+    catalog = get_catalog_service()
+    artifacts = catalog.check_ml_artifacts_ready()
+    ml_loaded = RecommenderService.is_ml_loaded()
+    is_initialized = bool(catalog.is_ready and artifacts["ready"])
+
+    popular_tags = [t[0] for t in catalog.top_tags[:12]] if catalog.is_ready else []
+    catalog_count = len(catalog.id_to_talk) if catalog.is_ready else 0
+
+    recommender_error = catalog.initialization_error
+    if not recommender_error and not artifacts["ready"]:
+        missing = [name for name, present in artifacts["files"].items() if not present]
+        recommender_error = f"Missing ML artifacts ({', '.join(missing)}). Run prepare_artifacts."
+
+    if ml_loaded:
+        service = get_recommender_service(initialize_ml=False)
+        cf_status = service.get_collaborative_status()
+        if not service.is_initialized and service.initialization_error:
+            recommender_error = service.initialization_error
+            is_initialized = False
+    else:
+        cf_status = {"available": False, "cold_start": True}
 
     return {
         "saved_talks_count": saved_count,
         "saved_talk_ids": saved_talk_ids,
         "global_popular_tags": popular_tags,
         "recommender_initialized": is_initialized,
-        "recommender_error": getattr(service, "initialization_error", None) if service else "Unavailable",
+        "ml_initialized": ml_loaded,
+        "recommender_error": recommender_error,
         "catalog_count": catalog_count,
         "cf_status": cf_status,
         "app_name": "TEDMind",

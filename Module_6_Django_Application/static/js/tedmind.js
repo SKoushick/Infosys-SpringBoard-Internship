@@ -193,12 +193,14 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 4000);
   });
 
-  // 5b. Light / Dark Theme Toggle (persists preference in localStorage)
+  // 5b. Light / Dark Theme Toggle (single control, persists preference in localStorage)
   const syncThemeUi = (theme) => {
     const isDark = theme === "dark";
     document.documentElement.setAttribute("data-theme", theme);
     document.querySelectorAll(".btn-theme-toggle").forEach((btn) => {
       btn.setAttribute("aria-pressed", isDark ? "true" : "false");
+      btn.setAttribute("title", isDark ? "Switch to Light Mode" : "Switch to Dark Mode");
+      btn.setAttribute("aria-label", isDark ? "Switch to Light Mode" : "Switch to Dark Mode");
       const icon = btn.querySelector(".theme-toggle-icon");
       const label = btn.querySelector(".theme-toggle-label");
       if (icon) {
@@ -225,6 +227,68 @@ document.addEventListener("DOMContentLoaded", function () {
       syncThemeUi(nextTheme);
     });
   });
+
+  // 5c. Desktop Sidebar Expand / Collapse Controller with Collapsed Icon Tooltips
+  const sidebarToggleBtn = document.getElementById("sidebarCollapseToggle");
+  const desktopSidebar = document.getElementById("desktopSidebar");
+  const sidebarTooltips = [];
+
+  if (desktopSidebar && typeof bootstrap !== "undefined" && bootstrap.Tooltip) {
+    desktopSidebar.querySelectorAll("[data-tm-tooltip]").forEach((el) => {
+      const tipText = el.getAttribute("data-tm-tooltip") || "";
+      if (!tipText) return;
+      el.setAttribute("data-bs-toggle", "tooltip");
+      el.setAttribute("data-bs-placement", "right");
+      el.setAttribute("data-bs-title", tipText);
+      const instance = new bootstrap.Tooltip(el, {
+        trigger: "hover focus",
+        container: "body",
+      });
+      sidebarTooltips.push(instance);
+      el.addEventListener("click", () => instance.hide());
+    });
+  }
+
+  const syncSidebarUi = (collapsed) => {
+    if (collapsed) {
+      document.documentElement.setAttribute("data-sidebar-collapsed", "true");
+    } else {
+      document.documentElement.removeAttribute("data-sidebar-collapsed");
+    }
+
+    if (sidebarToggleBtn) {
+      sidebarToggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
+      sidebarToggleBtn.setAttribute("title", toggleLabel);
+      sidebarToggleBtn.setAttribute("aria-label", toggleLabel);
+      const icon = sidebarToggleBtn.querySelector("i");
+      if (icon) {
+        icon.className = collapsed ? "bi bi-layout-sidebar" : "bi bi-layout-sidebar-inset";
+      }
+    }
+
+    sidebarTooltips.forEach((tip) => {
+      tip.hide();
+      if (collapsed) {
+        tip.enable();
+      } else {
+        tip.disable();
+      }
+    });
+  };
+
+  syncSidebarUi(document.documentElement.getAttribute("data-sidebar-collapsed") === "true");
+
+  if (sidebarToggleBtn) {
+    sidebarToggleBtn.addEventListener("click", function () {
+      const isCollapsed = document.documentElement.getAttribute("data-sidebar-collapsed") === "true";
+      const nextCollapsed = !isCollapsed;
+      try {
+        localStorage.setItem("tedmind-sidebar-collapsed", nextCollapsed ? "true" : "false");
+      } catch (e) {}
+      syncSidebarUi(nextCollapsed);
+    });
+  }
 
   // 6. Lazy-hydrate TED talk thumbnails and embed URLs via /api/talks/media/
   hydrateTalkThumbnails();

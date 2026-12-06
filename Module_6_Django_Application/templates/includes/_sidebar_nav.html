@@ -1,81 +1,73 @@
 <!-- Shared Dark Sidebar Navigation Content -->
 <div class="tm-sidebar-brand">
-  <a class="d-flex align-items-center text-decoration-none" href="{% url 'talks:home' %}">
-    <span class="tm-brand-icon me-2">T</span>
-    <span class="tm-brand-mark">
+  <a class="d-flex align-items-center text-decoration-none tm-sidebar-brand-link" href="{% url 'talks:home' %}" {% if is_desktop %}data-tm-tooltip="TEDMind Home"{% endif %}>
+    <span class="tm-brand-icon">T</span>
+    <span class="tm-brand-mark ms-2">
       <span class="brand-ted fs-4">TED</span><span class="brand-mind fs-4">Mind</span>
     </span>
   </a>
-  <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25 px-2 py-1" style="font-size: 0.62rem; letter-spacing: 0.4px;">ML STUDIO</span>
+  {% if is_desktop %}
+  <button
+    type="button"
+    id="sidebarCollapseToggle"
+    class="tm-sidebar-toggle-btn"
+    aria-label="Collapse sidebar"
+    aria-controls="desktopSidebar"
+    aria-expanded="true"
+    title="Collapse sidebar"
+  >
+    <i class="bi bi-layout-sidebar-inset"></i>
+  </button>
+  {% endif %}
 </div>
 
 <div class="tm-sidebar-nav-wrap">
   <div class="tm-nav-section-label">Discovery</div>
-  <nav class="nav flex-column">
-    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'talks:home' %}">
+  <nav class="nav flex-column" aria-label="Discovery Navigation">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'talks:home' %}" {% if is_desktop %}data-tm-tooltip="Home"{% endif %}>
       <i class="bi bi-house-door"></i>
-      <span>Home</span>
+      <span class="tm-nav-label">Home</span>
     </a>
 
-    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'explore' or request.resolver_match.url_name == 'detail' %}active{% endif %}" href="{% url 'talks:explore' %}">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'explore' or request.resolver_match.url_name == 'detail' %}active{% endif %}" href="{% url 'talks:explore' %}" {% if is_desktop %}data-tm-tooltip="Explore Talks"{% endif %}>
       <i class="bi bi-compass"></i>
-      <span>Explore Talks</span>
+      <span class="tm-nav-label">Explore Talks</span>
     </a>
 
-    <a class="tm-sidebar-link {% if request.resolver_match.app_name == 'recommendations' and request.resolver_match.url_name != 'evaluation_dashboard' and request.resolver_match.url_name != 'evaluate' %}active{% endif %}" href="{% url 'recommendations:form' %}">
+    <a class="tm-sidebar-link {% if request.resolver_match.app_name == 'recommendations' and request.resolver_match.url_name != 'evaluation_dashboard' and request.resolver_match.url_name != 'evaluate' %}active{% endif %}" href="{% url 'recommendations:form' %}" {% if is_desktop %}data-tm-tooltip="Recommendations"{% endif %}>
       <i class="bi bi-stars text-danger"></i>
-      <span>Recommendations</span>
+      <span class="tm-nav-label">Recommendations</span>
     </a>
 
-    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'learning_dashboard' or request.resolver_match.url_name == 'path_detail' %}active{% endif %}" href="{% url 'talks:learning_dashboard' %}">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'learning_dashboard' or request.resolver_match.url_name == 'path_detail' %}active{% endif %}" href="{% url 'talks:learning_dashboard' %}" {% if is_desktop %}data-tm-tooltip="Learning Paths"{% endif %}>
       <i class="bi bi-journal-bookmark"></i>
-      <span>Learning Paths</span>
+      <span class="tm-nav-label">Learning Paths</span>
     </a>
   </nav>
 
   <div class="tm-nav-section-label">Library &amp; Research</div>
-  <nav class="nav flex-column">
-    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'saved' or request.resolver_match.url_name == 'collection_detail' %}active{% endif %}" href="{% url 'talks:saved' %}">
+  <nav class="nav flex-column" aria-label="Library and Research Navigation">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'saved' or request.resolver_match.url_name == 'collection_detail' %}active{% endif %}" href="{% url 'talks:saved' %}" {% if is_desktop %}data-tm-tooltip="Saved Library"{% endif %}>
       <i class="bi bi-bookmark-heart"></i>
-      <span>Saved Library</span>
+      <span class="tm-nav-label">Saved Library</span>
       <span {% if is_desktop %}id="savedTalksNavBadge"{% endif %} class="tm-sidebar-badge saved-talks-nav-badge" style="{% if not saved_talks_count %}display: none;{% endif %}">
         {{ saved_talks_count }}
       </span>
     </a>
 
-    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'evaluation_dashboard' or request.resolver_match.url_name == 'evaluate' %}active{% endif %}" href="{% url 'recommendations:evaluation_dashboard' %}">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'evaluation_dashboard' or request.resolver_match.url_name == 'evaluate' %}active{% endif %}" href="{% url 'recommendations:evaluation_dashboard' %}" {% if is_desktop %}data-tm-tooltip="Human Evaluation"{% endif %}>
       <i class="bi bi-clipboard-check"></i>
-      <span>Human Evaluation</span>
+      <span class="tm-nav-label">Human Evaluation</span>
     </a>
 
-    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'talks:about' %}">
+    <a class="tm-sidebar-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'talks:about' %}" {% if is_desktop %}data-tm-tooltip="About System"{% endif %}>
       <i class="bi bi-info-circle"></i>
-      <span>About System</span>
+      <span class="tm-nav-label">About System</span>
     </a>
-
-    <button type="button" class="tm-sidebar-link w-100 border-0 bg-transparent text-start btn-theme-toggle" aria-pressed="false">
-      <i class="bi bi-moon-stars theme-toggle-icon"></i>
-      <span class="theme-toggle-label">Dark Mode</span>
-    </button>
   </nav>
-
-  <!-- Subtle Engine Status Card -->
-  <div class="tm-sidebar-engine-card mt-3">
-    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-      <span class="small fw-semibold text-white text-nowrap">ML Engine</span>
-      {% if recommender_initialized %}
-      <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 rounded-pill text-nowrap" style="font-size: 0.62rem;">Artifacts Loaded</span>
-      {% else %}
-      <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25 rounded-pill text-nowrap" style="font-size: 0.62rem;">Artifacts Missing</span>
-      {% endif %}
-    </div>
-    <div class="text-secondary" style="font-size: 0.72rem; line-height: 1.4;">
-      {{ catalog_count|default:"2,550" }} TED Talks &bull; TF-IDF + MiniLM-L6-v2 + CF + MMR
-    </div>
-  </div>
 </div>
 
-<!-- Account Footer inside Sidebar (shown on mobile drawer or when signed out; desktop uses topbar profile menu) -->
+<!-- Account Footer inside Sidebar (shown on mobile drawer or when signed out; desktop signed-in users use topbar profile menu) -->
 {% if not request.user.is_authenticated or not is_desktop %}
 <div class="tm-sidebar-footer">
   {% if request.user.is_authenticated %}
@@ -101,15 +93,15 @@
       </form>
     </div>
   {% else %}
-    <div class="text-secondary small mb-2" style="font-size: 0.75rem;">
+    <div class="text-secondary small mb-2 tm-sidebar-guest-copy" style="font-size: 0.75rem;">
       Sign in to persist saved talks, collections, and learning progress.
     </div>
-    <div class="d-grid gap-2">
-      <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-ted">
-        <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+    <div class="d-grid gap-2 tm-sidebar-auth-actions">
+      <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-ted tm-sidebar-auth-btn" {% if is_desktop %}data-tm-tooltip="Sign In"{% endif %}>
+        <i class="bi bi-box-arrow-in-right"></i><span class="tm-auth-btn-label ms-1">Sign In</span>
       </a>
-      <a href="{% url 'accounts:register' %}" class="btn btn-sm btn-outline-light border-secondary border-opacity-50">
-        Join Free
+      <a href="{% url 'accounts:register' %}" class="btn btn-sm btn-outline-light border-secondary border-opacity-50 tm-sidebar-auth-btn" {% if is_desktop %}data-tm-tooltip="Join Free"{% endif %}>
+        <i class="bi bi-person-plus"></i><span class="tm-auth-btn-label ms-1">Join Free</span>
       </a>
     </div>
   {% endif %}

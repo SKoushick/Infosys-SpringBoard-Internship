@@ -19,7 +19,7 @@
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e62b1e'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='18' fill='white'%3ET%3C/text%3E%3C/svg%3E">
 
-  <!-- Apply persisted theme before paint to prevent light/dark flash -->
+  <!-- Apply persisted theme & sidebar state before paint to prevent flicker -->
   <script>
     (function () {
       try {
@@ -27,12 +27,15 @@
         if (saved === "dark" || saved === "light") {
           document.documentElement.setAttribute("data-theme", saved);
         }
+        if (localStorage.getItem("tedmind-sidebar-collapsed") === "true") {
+          document.documentElement.setAttribute("data-sidebar-collapsed", "true");
+        }
       } catch (e) {}
     })();
   </script>
 
   <!-- Custom TEDMind Styles (cache-busted) -->
-  <link rel="stylesheet" href="{% static 'css/tedmind.css' %}?v=20261202-ui5">
+  <link rel="stylesheet" href="{% static 'css/tedmind.css' %}?v=20261205-ui6">
 
   {% block extra_head %}{% endblock %}
 </head>
@@ -40,7 +43,7 @@
 
   <div class="tm-app-shell">
     <!-- Persistent Dark Navigation Sidebar (Desktop >= lg) -->
-    <aside class="tm-sidebar d-none d-lg-flex" aria-label="Primary Sidebar Navigation">
+    <aside id="desktopSidebar" class="tm-sidebar d-none d-lg-flex" aria-label="Primary Sidebar Navigation">
       {% include "includes/_sidebar_nav.html" with is_desktop=True %}
     </aside>
 
@@ -58,38 +61,24 @@
     <div class="tm-workspace">
       <!-- Top Utility Bar -->
       <header class="tm-topbar shadow-xs">
-        <div class="d-flex align-items-center justify-content-between gap-2 gap-md-3">
+        <div class="d-flex align-items-center justify-content-between gap-2 gap-md-3 w-100">
           <div class="d-flex align-items-center gap-2 min-w-0">
             <!-- Mobile Hamburger Drawer Button -->
             <button class="btn btn-sm btn-outline-secondary d-lg-none rounded-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebarDrawer" aria-controls="mobileSidebarDrawer" aria-label="Open menu">
               <i class="bi bi-list fs-5"></i>
             </button>
 
-            <!-- Compact Brand on Tablet/Mobile -->
-            <a class="d-flex d-lg-none align-items-center text-decoration-none me-1" href="{% url 'talks:home' %}">
+            <!-- Compact Header Brand (visible on mobile/tablet and when desktop sidebar is collapsed) -->
+            <a class="tm-topbar-brand align-items-center text-decoration-none" href="{% url 'talks:home' %}">
               <span class="brand-ted fs-5">TED</span><span class="brand-mind fs-5">Mind</span>
             </a>
-
-            <!-- Quick Search Form -->
-            <form class="tm-topbar-search d-none d-sm-flex" action="{% url 'talks:explore' %}" method="GET">
-              <div class="input-group input-group-sm">
-                <span class="input-group-text bg-light border-end-0 rounded-start-pill ps-3">
-                  <i class="bi bi-search text-muted"></i>
-                </span>
-                <input type="text" name="q" class="form-control border-start-0 rounded-end-pill" placeholder="Search 2,550 TED talks..." aria-label="Search">
-              </div>
-            </form>
           </div>
 
           <!-- Top Utility Actions -->
-          <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
-            <button type="button" id="topbarThemeToggleBtn" class="btn btn-sm btn-light border rounded-pill px-2 btn-theme-toggle" title="Toggle Dark / Light Mode" aria-label="Toggle Dark / Light Mode" aria-pressed="false">
+          <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-auto">
+            <button type="button" id="topbarThemeToggleBtn" class="btn btn-sm btn-light border rounded-pill px-2 px-sm-3 btn-theme-toggle" title="Toggle Dark / Light Mode" aria-label="Toggle Dark / Light Mode" aria-pressed="false">
               <i class="bi bi-moon-stars theme-toggle-icon"></i>
             </button>
-
-            <a href="{% url 'talks:explore' %}" class="btn btn-sm btn-light border rounded-pill d-sm-none px-2" title="Search Talks">
-              <i class="bi bi-search"></i>
-            </a>
 
             <a href="{% url 'talks:saved' %}" class="btn btn-sm btn-outline-dark rounded-pill position-relative px-2 px-sm-3">
               <i class="bi bi-bookmark-heart text-danger"></i>
@@ -246,7 +235,7 @@
   <!-- Bootstrap 5 Bundle with Popper -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- Custom App JS (cache-busted) -->
-  <script src="{% static 'js/tedmind.js' %}?v=20261202-ui5"></script>
+  <script src="{% static 'js/tedmind.js' %}?v=20261205-ui6"></script>
 
   {% block extra_js %}{% endblock %}
 </body>

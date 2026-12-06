@@ -15,7 +15,6 @@ from django.views.decorators.http import require_POST
 from apps.accounts.forms import UserRegistrationForm, UserProfileUpdateForm
 from apps.accounts.models import UserProfile
 from apps.talks.models import SavedTalk, Collection, ViewingHistory
-from apps.recommendations.services import get_recommender_service
 
 CURATED_ONBOARDING_TOPICS = [
     {"slug": "technology", "name": "Technology", "icon": "bi-cpu", "description": "AI, computing, robotics, and digital frontiers"},

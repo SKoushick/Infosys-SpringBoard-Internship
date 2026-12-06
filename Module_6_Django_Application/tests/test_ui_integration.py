@@ -183,7 +183,7 @@ class TEDMindUIIntegrationTests(TestCase):
         self.assertTrue(media_data["1"]["thumbnail_url"].startswith("https://"))
 
     def test_dark_mode_toggle_and_home_continue_watching(self):
-        """Verify dark mode controls/theme persistence hook and DB-backed Continue Watching."""
+        """Verify single theme toggle, removed header search/sidebar card, sidebar collapse hooks, and Continue Watching."""
         self.client.login(username="ui_tester", password="StrongTestPassword123!")
         TalkProgress.objects.create(
             user=self.user,
@@ -197,8 +197,19 @@ class TEDMindUIIntegrationTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.content.decode("utf-8")
         self.assertIn("tedmind-theme", html)
-        self.assertIn("btn-theme-toggle", html)
+        # Exactly one theme toggle in the top header; none in sidebar
+        self.assertEqual(html.count("btn-theme-toggle"), 1)
         self.assertIn("topbarThemeToggleBtn", html)
+        # Header quick search and sidebar ML Engine card must be removed
+        self.assertNotIn("tm-topbar-search", html)
+        self.assertNotIn("tm-sidebar-engine-card", html)
+        # Sidebar collapse controller + tooltips + mobile drawer present
+        self.assertIn("desktopSidebar", html)
+        self.assertIn("sidebarCollapseToggle", html)
+        self.assertIn("tedmind-sidebar-collapsed", html)
+        self.assertIn("data-tm-tooltip=", html)
+        # Homepage main hero discovery search remains intact
+        self.assertIn("Search by topic, speaker, or question", html)
         self.assertIn("Discover. Learn. Grow.", html)
         self.assertIn("Continue Watching", html)
         self.assertIn("Topic-Based Discovery", html)

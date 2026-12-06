@@ -38,16 +38,15 @@ HEARTBEAT_BURST_MAX_DWELL = 600
 
 def _talk_exists_in_catalog(talk_id: int) -> bool:
     """
-    Verify talk existence when the recommender catalog is initialized.
-    Returns True if the catalog is not loaded yet (e.g., isolated unit-test environments)
-    or if the talk exists in the loaded catalog.
+    Verify talk existence using lightweight Layer A CatalogService without triggering ML init.
+    Returns True if the catalog is unavailable or if the talk exists in the catalog.
     """
     try:
-        from apps.recommendations.services import get_recommender_service
+        from apps.talks.catalog import get_catalog_service
 
-        service = get_recommender_service()
-        if service and service.is_initialized:
-            return service.get_talk_by_id(talk_id) is not None
+        catalog = get_catalog_service()
+        if catalog and catalog.is_ready:
+            return catalog.get_talk_by_id(talk_id) is not None
     except Exception:
         return True
     return True
@@ -1005,9 +1004,10 @@ def record_unified_feedback(
 
     if trigger_cf_refresh:
         try:
-            from apps.recommendations.services import get_recommender_service
+            from apps.recommendations.services import RecommenderService, get_recommender_service
 
-            get_recommender_service().maybe_refresh_collaborative()
+            if RecommenderService.is_ml_loaded():
+                get_recommender_service(initialize_ml=False).maybe_refresh_collaborative()
         except Exception as exc:
             logger.debug("Non-fatal CF refresh check failure: %s", exc)
 
